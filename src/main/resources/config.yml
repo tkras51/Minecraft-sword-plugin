@@ -1,0 +1,46 @@
+# CustomWeapons
+# Cooldowns are in seconds. 0 disables the cooldown for that weapon.
+# Ticks are 1/20 second, so 100 ticks = 5 seconds.
+
+cooldowns:
+  flame: 60
+  chain: 20
+  lifesteal: 60
+  axe: 30
+  warden: 60
+  icebow: 60
+
+flame:
+  # Explosion strength. Blocks are never destroyed, only entities take damage.
+  explosion-power: 2.0
+
+chain:
+  radius: 10.0
+  pull-distance: 2.0
+  damage: 2.0
+  slowness-ticks: 60
+
+lifesteal:
+  heal: 4.0
+  regeneration-ticks: 400
+  regeneration-amplifier: 1
+
+axe:
+  radius: 7.0
+  damage: 4.0
+  knockback: 1.5
+
+zeus:
+  # Chance in percent that a hit calls lightning.
+  lightning-chance-percent: 20
+  bonus-damage: 6.0
+
+warden:
+  radius: 15.0
+  damage: 8.0
+  effect-ticks: 100
+
+icebow:
+  radius: 2.0
+  damage: 6.0
+  freeze-ticks: 200
