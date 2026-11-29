@@ -66,11 +66,15 @@ public final class WeaponListener implements Listener {
             return;
         }
 
-        Location destination = player.getLocation().add(
-                player.getEyeLocation().getDirection().setY(0).normalize()
-                        .multiply(config("chain.pull-distance", 2.0)));
+        Vector facing = player.getEyeLocation().getDirection().setY(0);
 
-        // Never teleport someone into a wall: fall back to the caster's own spot.
+        // Looking straight up or down leaves a zero-length vector, and normalize() on
+        // that yields NaN coordinates. Fall back to the caster's own spot instead.
+        Location destination = facing.lengthSquared() < 0.01
+                ? player.getLocation()
+                : player.getLocation().add(facing.normalize().multiply(config("chain.pull-distance", 2.0)));
+
+        // Never teleport someone into a wall either.
         if (!isSafeStand(destination)) destination = player.getLocation();
 
         target.teleport(destination);
