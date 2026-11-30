@@ -86,16 +86,21 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
         Player target = resolveTarget(sender, args);
         if (target == null) return true;
 
-        ItemStack item = items.create(type);
+        // The target may be online in another region, so its inventory is only touched
+        // on the thread that owns it.
+        Threads.runOn(plugin, target, () -> {
 
-        // Anything that will not fit is dropped rather than deleted.
-        Map<Integer, ItemStack> leftover = target.getInventory().addItem(item);
-        for (ItemStack drop : leftover.values()) {
-            target.getWorld().dropItemNaturally(target.getLocation(), drop);
-        }
+            ItemStack item = items.create(type);
 
-        target.sendMessage(Text.message(plugin, "messages.received",
-                "%prefix%<gray>You received %weapon%<gray>.", "%weapon%", items.rawName(type)));
+            // Anything that will not fit is dropped rather than deleted.
+            Map<Integer, ItemStack> leftover = target.getInventory().addItem(item);
+            for (ItemStack drop : leftover.values()) {
+                target.getWorld().dropItemNaturally(target.getLocation(), drop);
+            }
+
+            target.sendMessage(Text.message(plugin, "messages.received",
+                    "%prefix%<gray>You received %weapon%<gray>.", "%weapon%", items.rawName(type)));
+        });
 
         if (!target.equals(sender)) {
             sender.sendMessage(Text.message(plugin, "messages.gave",

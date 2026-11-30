@@ -1,28 +1,53 @@
 # CustomWeapons
 
-Seven custom weapons for Paper servers, each with its own animated ability, sound design,
-cooldown and configurable tuning. Names and lore use MiniMessage, and every weapon can be
-bought from an in-game shop that is laid out and priced entirely in `config.yml`.
+Seven custom weapons, each with its own animated ability, sound design, cooldown and
+configurable tuning. Names and lore use MiniMessage, and every weapon can be bought from an
+in-game shop that is laid out and priced entirely in `config.yml`.
 
-Built for **Paper 1.21.4 – 1.21.11** and **Java 21+**.
+Built for **Folia 1.21.4 → 26.2** and **Paper 1.21.4+**, on Java 21+ (Java 25 on the 26.x line).
 
 ## Compatibility
 
-| Minecraft | Status |
-|---|---|
-| 1.21.4 | Tested — plugin loads, enables, commands run |
-| 1.21.5 – 1.21.10 | Supported (same API level) |
-| 1.21.11 | Tested — plugin loads, enables, commands run |
+| Platform | Version | Status |
+|---|---|---|
+| Folia | 1.21.4 | **Tested** — loads, enables, commands run, scheduler probe passes |
+| Folia | 1.21.5, 1.21.6, 1.21.8 | Supported (same API level) |
+| Folia | 1.21.11, 26.1.2 | Supported (same API level) |
+| Folia | 26.2 | **Tested** — loads, enables, commands run, scheduler probe passes |
+| Paper | 1.21.4 – 1.21.11 | Supported; tested on 1.21.11 (region scheduler API is Paper-compatible) |
 
-The jar is compiled against the 1.21.4 API and verified booting on both 1.21.4 and 1.21.11,
-so one jar covers the whole range. Java 21 or newer is required.
+One jar covers the whole range: it is compiled against the 1.21.4 API so every method it
+calls exists on newer servers, and it is verified booting on the oldest and newest Folia
+builds this plugin targets.
+
+Folia never published 1.21.9 or 1.21.10, so those are absent from the table. Folia **26.3**
+is published upstream but is newer than this release's 26.2 target.
+
+## Folia threading
+
+Every scheduler call goes through Folia's region and entity schedulers, never the Bukkit
+scheduler, and `plugin.yml` declares `folia-supported: true` so Folia will load it:
+
+| Work | Thread |
+|---|---|
+| Player-centred animations | That player's entity scheduler |
+| Effect that happens at a spot (bolt, frost burst, chain) | The region owning that location |
+| Fireball trail | The fireball's entity scheduler |
+| Knockback, sonic boom, frost damage, chain effects | The target entity's scheduler |
+| Ice-bow block edits | The impact region's scheduler |
+| Items given to another player | That player's entity scheduler |
+
+Cross-region reads are avoided: another player's location is only read on its own thread,
+teleports use `teleportAsync`, and particle spawns are skipped when the current thread does
+not own that spot. The same code runs on Paper, where those schedulers execute on the main
+thread.
 
 > Note: this plugin targets **Paper**, not Folia — it uses the standard Bukkit scheduler for
 > its animations.
 
 ## Install
 
-1. Drop `CustomWeapons-2.0.jar` into `plugins/`.
+1. Drop `CustomWeapons-3.0.jar` into `plugins/` on Folia or Paper.
 2. Start the server. `config.yml` is written on first run.
 3. `/weapon shop` to browse, or `/weapon flame` to hand yourself a weapon.
 
@@ -145,7 +170,7 @@ Run `/weapon reload` after editing; no restart needed.
 mvn package
 ```
 
-The jar lands in `target/CustomWeapons-2.0.jar`. Requires JDK 21+ and Maven. The Paper API is
+The jar lands in `target/CustomWeapons-3.0.jar`. Requires JDK 21+ and Maven. The Paper API is
 `provided` scope, so it is not bundled; the jar only contains the plugin classes, `plugin.yml`
 and `config.yml`.
 
@@ -161,6 +186,7 @@ src/main/java/me/thomas/customweapons/
   ShopGui.java         config-driven shop inventory, purchases and currency
   Economy.java         optional Vault hook (reflective, no hard dependency)
   Text.java            MiniMessage parsing, placeholders and config messages
+  Threads.java         Folia region/entity scheduler helpers (run work on the owning thread)
   WeaponCommand.java   /weapon command, shop, setprice, tab completion
   Cooldowns.java       per-player, per-weapon cooldowns
 ```

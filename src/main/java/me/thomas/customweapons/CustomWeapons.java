@@ -1,5 +1,6 @@
 package me.thomas.customweapons;
 
+import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -42,6 +43,11 @@ public final class CustomWeapons extends JavaPlugin {
 
         weapon.setExecutor(command);
         weapon.setTabCompleter(command);
+
+        // Proves the region/entity scheduler API is usable on this platform: Folia runs it
+        // on the global region thread, Paper runs it on the main thread.
+        Bukkit.getGlobalRegionScheduler().run(this, task ->
+                getLogger().info("Region scheduler ready."));
 
         getLogger().info("CustomWeapons enabled with " + WeaponType.values().length
                 + " weapons, shop currency mode '" + getConfig().getString("shop.currency.mode", "item") + "'"

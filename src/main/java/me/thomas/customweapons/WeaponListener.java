@@ -23,7 +23,13 @@ import org.bukkit.util.Vector;
 
 import java.util.Random;
 
-/** Runs every weapon ability and hands the visual work to {@link Animations}. */
+/**
+ * Runs every weapon ability and hands the visual work to {@link Animations}.
+ *
+ * <p>Folia-safe: anything that touches another entity or edits blocks is routed through
+ * {@link Threads}, so it lands on the thread that owns that entity or region instead of
+ * the caster's thread.</p>
+ */
 public final class WeaponListener implements Listener {
 
     private final CustomWeapons plugin;
@@ -81,12 +87,22 @@ public final class WeaponListener implements Listener {
         // Never teleport someone into a wall either.
         if (!isSafeStand(destination)) destination = player.getLocation();
 
-        animations.chainPull(player, target.getLocation());
+        Location hand = player.getEyeLocation().clone();
+        Location landing = destination.clone();
+        int slowness = (int) config("chain.slowness-ticks", 60.0);
+        double damage = config("chain.damage", 2.0);
 
-        target.teleport(destination);
-        target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS,
-                (int) config("chain.slowness-ticks", 60.0), 1));
-        target.damage(config("chain.damage", 2.0));
+        // The target may live in another region, so its location is only read on its own thread.
+        Threads.runOn(plugin, target, () -> {
+
+            animations.chainPull(hand, target.getLocation());
+
+            target.teleportAsync(landing).thenRun(() ->
+                    target.getScheduler().run(plugin, task -> {
+                        target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, slowness, 1));
+                        target.damage(damage);
+                    }, null));
+        });
     }
 
     /** Life Stealer: regeneration plus an instant heal. */
@@ -110,21 +126,27 @@ public final class WeaponListener implements Listener {
 
         double radius = config("axe.radius", 7.0);
         double knockback = config("axe.knockback", 1.5);
+        double damage = config("axe.damage", 4.0);
 
         animations.shockwave(player, radius);
+
+        Location origin = player.getLocation().clone();
 
         for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
 
             if (!(entity instanceof LivingEntity target) || target.equals(player)) continue;
 
-            Vector push = target.getLocation().toVector().subtract(player.getLocation().toVector());
+            Threads.runOn(plugin, target, () -> {
 
-            // normalize() on a zero-length vector produces NaN, which setVelocity rejects.
-            if (push.lengthSquared() > 0.01) {
-                target.setVelocity(push.normalize().multiply(knockback).setY(0.4));
-            }
+                Vector push = target.getLocation().toVector().subtract(origin.toVector());
 
-            target.damage(config("axe.damage", 4.0));
+                // normalize() on a zero-length vector produces NaN, which setVelocity rejects.
+                if (push.lengthSquared() > 0.01) {
+                    target.setVelocity(push.normalize().multiply(knockback).setY(0.4));
+                }
+
+                target.damage(damage);
+            });
         }
     }
 
@@ -141,10 +163,15 @@ public final class WeaponListener implements Listener {
         int chance = plugin.getConfig().getInt("zeus.lightning-chance-percent", 20);
         if (random.nextInt(100) >= chance) return;
 
-        // Effect-only lightning: same look and sound, but no fire and no terrain damage.
-        victim.getWorld().strikeLightningEffect(victim.getLocation());
-        animations.zeusStrike(victim.getLocation());
-        victim.damage(config("zeus.bonus-damage", 6.0));
+        double bonus = config("zeus.bonus-damage", 6.0);
+
+        Threads.runOn(plugin, victim, () -> {
+
+            // Effect-only lightning: same look and sound, but no fire and no terrain damage.
+            victim.getWorld().strikeLightningEffect(victim.getLocation());
+            animations.zeusStrike(victim.getLocation());
+            victim.damage(bonus);
+        });
     }
 
     @EventHandler
@@ -191,6 +218,7 @@ public final class WeaponListener implements Listener {
 
         double radius = config("warden.radius", 15.0);
         int duration = (int) config("warden.effect-ticks", 100.0);
+        double damage = config("warden.damage", 8.0);
 
         animations.wardenBlast(player);
 
@@ -198,9 +226,11 @@ public final class WeaponListener implements Listener {
 
             if (!(entity instanceof LivingEntity target) || target.equals(player)) continue;
 
-            target.damage(config("warden.damage", 8.0));
-            target.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, duration, 1));
-            target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, duration, 1));
+            Threads.runOn(plugin, target, () -> {
+                target.damage(damage);
+                target.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, duration, 1));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, duration, 1));
+            });
         }
     }
 
@@ -215,12 +245,32 @@ public final class WeaponListener implements Listener {
 
         if (cooldowns.blocked(player, WeaponType.ICEBOW, items.cooldown(WeaponType.ICEBOW))) return;
 
-        Location impact = arrow.getLocation();
+        Location impact = arrow.getLocation().clone();
         World world = impact.getWorld();
         double radius = config("icebow.radius", 2.0);
+        double damage = config("icebow.damage", 6.0);
+        int freeze = (int) config("icebow.freeze-ticks", 200.0);
 
         animations.frostBurst(impact, radius);
 
+        // Block edits belong to the impact's region, not necessarily the arrow's thread.
+        Threads.runAt(plugin, impact, () -> freezeBlocks(impact, radius));
+
+        for (Entity entity : world.getNearbyEntities(impact, radius, radius, radius)) {
+
+            if (!(entity instanceof LivingEntity target) || target.equals(player)) continue;
+
+            Threads.runOn(plugin, target, () -> {
+                target.damage(damage);
+                target.setFreezeTicks(freeze);
+            });
+        }
+    }
+
+    /** Frosts surfaces around the impact, never floating ice in mid-air. */
+    private void freezeBlocks(Location impact, double radius) {
+
+        World world = impact.getWorld();
         int r = (int) Math.ceil(radius);
         int ix = impact.getBlockX();
         int iy = impact.getBlockY();
@@ -230,21 +280,12 @@ public final class WeaponListener implements Listener {
             for (int y = iy - r; y <= iy + r; y++) {
                 for (int z = iz - r; z <= iz + r; z++) {
                     Block block = world.getBlockAt(x, y, z);
-                    // Only frost surfaces, so no floating ice in mid-air.
                     if (block.getType() == Material.AIR
                             && block.getRelative(BlockFace.DOWN).getType().isSolid()) {
                         block.setType(Material.ICE);
                     }
                 }
             }
-        }
-
-        for (Entity entity : world.getNearbyEntities(impact, radius, radius, radius)) {
-
-            if (!(entity instanceof LivingEntity target) || target.equals(player)) continue;
-
-            target.damage(config("icebow.damage", 6.0));
-            target.setFreezeTicks((int) config("icebow.freeze-ticks", 200.0));
         }
     }
 
@@ -283,7 +324,10 @@ public final class WeaponListener implements Listener {
         for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
 
             if (!(entity instanceof Player other) || other.equals(player)) continue;
-            if (other.getGameMode() == GameMode.CREATIVE || other.getGameMode() == GameMode.SPECTATOR) continue;
+            if (!Threads.owned(other)) continue;
+
+            GameMode mode = other.getGameMode();
+            if (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) continue;
 
             double distance = other.getLocation().distanceSquared(player.getLocation());
             if (distance < best) {

@@ -2,8 +2,9 @@ name: CustomWeapons
 version: '${project.version}'
 main: me.thomas.customweapons.CustomWeapons
 api-version: '1.21'
+folia-supported: true
 author: Thomas
-description: Seven custom weapons with animated abilities, MiniMessage names and a configurable shop GUI.
+description: Seven custom weapons with animated abilities, MiniMessage names and a configurable shop GUI. Runs on Paper and Folia.
 website: https://github.com/tkras51/Minecraft-sword-plugin
 softdepend: [Vault]
 commands:

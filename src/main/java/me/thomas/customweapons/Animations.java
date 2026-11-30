@@ -1,5 +1,6 @@
 package me.thomas.customweapons;
 
+import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -8,7 +9,6 @@ import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.entity.Fireball;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 
 import java.util.Random;
@@ -17,10 +17,12 @@ import java.util.function.IntConsumer;
 /**
  * Particle "animations" and sound design for every weapon.
  *
- * <p>Each animation is a handful of frames on the plugin scheduler that draw a shape in
- * the world. None of them touch blocks or entities, so they are purely cosmetic and can
- * never grief a build. {@code animations.enabled} and {@code sounds.enabled} in
- * config.yml switch them off per weapon or globally.</p>
+ * <p>Each animation is a handful of frames drawn in the world. None of them touch blocks
+ * or entities, so they are purely cosmetic and can never grief a build. Frames are driven
+ * by the scheduler of the entity or region the effect belongs to, which is what makes them
+ * safe on Folia: player-centred effects follow the player's own thread and location-based
+ * effects run on the region that owns that spot. {@code animations.enabled} and
+ * {@code sounds.enabled} in config.yml switch them off per weapon or globally.</p>
  */
 public final class Animations {
 
@@ -47,9 +49,15 @@ public final class Animations {
                 && plugin.getConfig().getBoolean("animations." + type.id(), true);
     }
 
+    /** Plays a sound at a location, hopping to that region's thread when needed. */
     private void sound(Location at, Sound sound, float volume, float pitch) {
+
         if (!sounds() || at == null || at.getWorld() == null) return;
-        at.getWorld().playSound(at, sound, SoundCategory.PLAYERS, volume, pitch);
+
+        World world = at.getWorld();
+
+        Threads.runAt(plugin, at, () ->
+                world.playSound(at, sound, SoundCategory.PLAYERS, volume, pitch));
     }
 
     private void particle(World world, Particle particle, Location at, int count,
@@ -57,20 +65,39 @@ public final class Animations {
         world.spawnParticle(particle, at, count, spreadX, spreadY, spreadZ, extra);
     }
 
-    /** Runs {@code frame} once per tick for {@code ticks} ticks, then stops. */
-    private void frames(int ticks, IntConsumer frame) {
-        new BukkitRunnable() {
-            private int tick;
+    /** Spawns particles only when the calling thread owns that spot. */
+    private void at(World world, Particle particle, Location point, int count, double spread) {
+        if (!Threads.owned(point)) return;
+        world.spawnParticle(particle, point, count, spread, spread, spread, 0);
+    }
 
-            @Override
-            public void run() {
-                if (tick >= ticks || !plugin.isEnabled()) {
-                    cancel();
-                    return;
-                }
-                frame.accept(tick++);
+    /** Runs {@code frame} once per tick for {@code ticks} ticks on a player's own thread. */
+    private void frames(Player player, int ticks, IntConsumer frame) {
+
+        int[] tick = {0};
+
+        player.getScheduler().runAtFixedRate(plugin, task -> {
+            if (tick[0] >= ticks || !plugin.isEnabled()) {
+                task.cancel();
+                return;
             }
-        }.runTaskTimer(plugin, 0L, 1L);
+            frame.accept(tick[0]++);
+        }, () -> {
+        }, 1L, 1L);
+    }
+
+    /** Runs {@code frame} once per tick for {@code ticks} ticks on the region owning {@code anchor}. */
+    private void framesAt(Location anchor, int ticks, IntConsumer frame) {
+
+        int[] tick = {0};
+
+        Bukkit.getRegionScheduler().runAtFixedRate(plugin, anchor, task -> {
+            if (tick[0] >= ticks || !plugin.isEnabled()) {
+                task.cancel();
+                return;
+            }
+            frame.accept(tick[0]++);
+        }, 1L, 1L);
     }
 
     // ------------------------------------------------------------- Flame Sword
@@ -78,18 +105,20 @@ public final class Animations {
     /** A sweeping arc of fire in front of the caster, plus the ghast's scream. */
     public void flameCast(Player player) {
 
-        sound(player.getLocation(), Sound.ENTITY_GHAST_SHOOT, 1.0f, 0.85f);
-        sound(player.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1.0f, 1.15f);
+        Location origin = player.getLocation();
+
+        sound(origin, Sound.ENTITY_GHAST_SHOOT, 1.0f, 0.85f);
+        sound(origin, Sound.ITEM_FIRECHARGE_USE, 1.0f, 1.15f);
 
         if (!animated(WeaponType.FLAME)) return;
 
-        Vector forward = flatDirection(player);
-        if (forward == null) return;
-
         World world = player.getWorld();
-        Location eye = player.getEyeLocation();
 
-        frames(12, frame -> {
+        frames(player, 12, frame -> {
+            Vector forward = flatDirection(player);
+            if (forward == null) return;
+
+            Location eye = player.getEyeLocation();
             double progress = frame / 11.0;
             double angle = Math.toRadians(-60 + 120 * progress);
             Vector arc = rotateY(forward.clone(), angle).multiply(1.2 + progress * 1.6);
@@ -111,21 +140,21 @@ public final class Animations {
         if (!animated(WeaponType.FLAME)) return;
 
         World world = fireball.getWorld();
+        int[] tick = {0};
 
-        new BukkitRunnable() {
-            private int tick;
+        fireball.getScheduler().runAtFixedRate(plugin, task -> {
 
-            @Override
-            public void run() {
-                if (tick++ > 80 || !fireball.isValid() || !plugin.isEnabled()) {
-                    cancel();
-                    return;
-                }
-                Location at = fireball.getLocation();
-                particle(world, Particle.FLAME, at, 4, 0.12, 0.12, 0.12, 0.02);
-                world.spawnParticle(Particle.DUST, at, 3, 0.15, 0.15, 0.15, 0, EMBER);
+            if (tick[0]++ > 80 || !fireball.isValid() || !plugin.isEnabled()) {
+                task.cancel();
+                return;
             }
-        }.runTaskTimer(plugin, 0L, 1L);
+
+            Location at = fireball.getLocation();
+            particle(world, Particle.FLAME, at, 4, 0.12, 0.12, 0.12, 0.02);
+            world.spawnParticle(Particle.DUST, at, 3, 0.15, 0.15, 0.15, 0, EMBER);
+
+        }, () -> {
+        }, 1L, 1L);
     }
 
     // -------------------------------------------------------------- Zeus Sword
@@ -141,7 +170,7 @@ public final class Animations {
         World world = impact.getWorld();
         double topY = impact.getY() + 6;
 
-        frames(16, frame -> {
+        framesAt(impact, 16, frame -> {
             double y = topY - frame * 0.4;
             if (y < impact.getY()) return;
 
@@ -160,25 +189,25 @@ public final class Animations {
     // ------------------------------------------------------------- Chain Sword
 
     /** A growing chain of sparks from the caster's hand to the hooked player. */
-    public void chainPull(Player caster, Location target) {
+    public void chainPull(Location from, Location target) {
 
-        sound(caster.getLocation(), Sound.BLOCK_CHAIN_PLACE, 1.0f, 0.7f);
+        sound(from, Sound.BLOCK_CHAIN_PLACE, 1.0f, 0.7f);
         sound(target, Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 0.6f);
         sound(target, Sound.BLOCK_CHAIN_BREAK, 1.0f, 0.9f);
 
         if (!animated(WeaponType.CHAIN)) return;
-        if (target.getWorld() != caster.getWorld()) return;
+        if (target.getWorld() == null || target.getWorld() != from.getWorld()) return;
 
-        World world = caster.getWorld();
-        Location from = caster.getEyeLocation();
+        World world = from.getWorld();
         Location to = target.clone().add(0, 0.9, 0);
         Vector span = to.toVector().subtract(from.toVector());
 
-        frames(10, frame -> {
+        framesAt(target, 10, frame -> {
             double progress = (frame + 1) / 10.0;
 
             for (double along = Math.max(0, progress - 0.3); along <= progress; along += 0.05) {
                 Location point = from.clone().add(span.clone().multiply(along));
+                if (!Threads.owned(point)) continue;
                 particle(world, Particle.CRIT, point, 2, 0.04, 0.04, 0.04, 0);
                 particle(world, Particle.ENCHANTED_HIT, point, 1, 0.02, 0.02, 0.02, 0);
             }
@@ -195,16 +224,18 @@ public final class Animations {
     /** A shrinking spiral of blood and hearts pulled into the caster's chest. */
     public void lifestealDrain(Player player) {
 
-        sound(player.getLocation(), Sound.ENTITY_WITCH_DRINK, 0.9f, 1.1f);
-        sound(player.getLocation(), Sound.BLOCK_BREWING_STAND_BREW, 0.8f, 1.4f);
-        sound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.8f);
+        Location origin = player.getLocation();
+
+        sound(origin, Sound.ENTITY_WITCH_DRINK, 0.9f, 1.1f);
+        sound(origin, Sound.BLOCK_BREWING_STAND_BREW, 0.8f, 1.4f);
+        sound(origin, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.8f);
 
         if (!animated(WeaponType.LIFESTEAL)) return;
 
         World world = player.getWorld();
-        Location center = player.getLocation().add(0, 1.0, 0);
 
-        frames(24, frame -> {
+        frames(player, 24, frame -> {
+            Location center = player.getLocation().add(0, 1.0, 0);
             double progress = frame / 23.0;
             double radius = 1.3 - progress * 1.1;
             double base = progress * Math.PI * 3;
@@ -213,6 +244,7 @@ public final class Animations {
             for (int strand = 0; strand < 3; strand++) {
                 double angle = base + strand * (Math.PI * 2 / 3);
                 Location point = center.clone().add(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+                if (!Threads.owned(point)) continue;
                 world.spawnParticle(Particle.DUST, point, 2, 0.03, 0.03, 0.03, 0, BLOOD);
                 if (frame % 6 == 0) particle(world, Particle.HEART, point, 1, 0.02, 0.02, 0.02, 0);
             }
@@ -224,15 +256,17 @@ public final class Animations {
     /** A dust ring racing outwards along the ground from the slam. */
     public void shockwave(Player player, double radius) {
 
-        sound(player.getLocation(), Sound.BLOCK_ANVIL_LAND, 1.0f, 0.6f);
-        sound(player.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 0.9f, 1.3f);
+        Location origin = player.getLocation();
+
+        sound(origin, Sound.BLOCK_ANVIL_LAND, 1.0f, 0.6f);
+        sound(origin, Sound.ENTITY_GENERIC_EXPLODE, 0.9f, 1.3f);
 
         if (!animated(WeaponType.AXE)) return;
 
         World world = player.getWorld();
-        Location center = player.getLocation();
 
-        frames(16, frame -> {
+        frames(player, 16, frame -> {
+            Location center = player.getLocation();
             double progress = frame / 15.0;
             double ringRadius = radius * progress;
 
@@ -244,6 +278,7 @@ public final class Animations {
                 double angle = (Math.PI * 2 / points) * i;
                 Location point = center.clone().add(
                         Math.cos(angle) * ringRadius, 0.15, Math.sin(angle) * ringRadius);
+                if (!Threads.owned(point)) continue;
                 world.spawnParticle(Particle.DUST, point, 1, 0.05, 0.05, 0.05, 0, SHOCK);
                 particle(world, Particle.CLOUD, point, 1, 0.1, 0.05, 0.1, 0.01);
             }
@@ -255,18 +290,22 @@ public final class Animations {
     /** The sonic boom: a beam of sculk and rings that stops at the first wall. */
     public void wardenBlast(Player player) {
 
-        sound(player.getLocation(), Sound.ENTITY_WARDEN_SONIC_CHARGE, 1.0f, 1.0f);
-        sound(player.getLocation(), Sound.ENTITY_WARDEN_SONIC_BOOM, 1.0f, 1.0f);
-        sound(player.getLocation(), Sound.BLOCK_SCULK_SHRIEKER_SHRIEK, 0.7f, 0.8f);
+        Location origin = player.getLocation();
+
+        sound(origin, Sound.ENTITY_WARDEN_SONIC_CHARGE, 1.0f, 1.0f);
+        sound(origin, Sound.ENTITY_WARDEN_SONIC_BOOM, 1.0f, 1.0f);
+        sound(origin, Sound.BLOCK_SCULK_SHRIEKER_SHRIEK, 0.7f, 0.8f);
 
         if (!animated(WeaponType.WARDEN)) return;
 
         World world = player.getWorld();
-        Location eye = player.getEyeLocation();
-        Vector direction = eye.getDirection().clone().normalize();
 
-        frames(14, frame -> {
+        frames(player, 14, frame -> {
+            Location eye = player.getEyeLocation();
+            Vector direction = eye.getDirection().clone().normalize();
+
             Location point = eye.clone().add(direction.clone().multiply(1.2 + frame * 1.1));
+            if (!Threads.owned(point)) return;
             if (!point.getBlock().isPassable()) return;
 
             particle(world, Particle.SONIC_BOOM, point, 1, 0, 0, 0, 0);
@@ -287,7 +326,7 @@ public final class Animations {
 
         World world = impact.getWorld();
 
-        frames(14, frame -> {
+        framesAt(impact, 14, frame -> {
             double progress = frame / 13.0;
             double shell = 0.4 + radius * progress * 1.4;
             int points = 24;
