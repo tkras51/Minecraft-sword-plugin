@@ -23,18 +23,20 @@ import org.bukkit.util.Vector;
 
 import java.util.Random;
 
-/** Runs every weapon ability. */
+/** Runs every weapon ability and hands the visual work to {@link Animations}. */
 public final class WeaponListener implements Listener {
 
     private final CustomWeapons plugin;
     private final WeaponItems items;
+    private final Animations animations;
     private final Cooldowns cooldowns;
     private final NamespacedKey noBlockDamageKey;
     private final Random random = new Random();
 
-    WeaponListener(CustomWeapons plugin, WeaponItems items, Cooldowns cooldowns) {
+    WeaponListener(CustomWeapons plugin, WeaponItems items, Animations animations, Cooldowns cooldowns) {
         this.plugin = plugin;
         this.items = items;
+        this.animations = animations;
         this.cooldowns = cooldowns;
         this.noBlockDamageKey = new NamespacedKey(plugin, "no_block_damage");
     }
@@ -44,20 +46,22 @@ public final class WeaponListener implements Listener {
     /** Flame Sword: launches a fireball that hurts entities but never breaks blocks. */
     private void flame(Player player) {
 
-        if (cooldowns.blocked(player, WeaponType.FLAME, cooldown(WeaponType.FLAME))) return;
+        if (cooldowns.blocked(player, WeaponType.FLAME, items.cooldown(WeaponType.FLAME))) return;
+
+        animations.flameCast(player);
 
         Fireball fireball = player.launchProjectile(Fireball.class);
         fireball.setIsIncendiary(false);
         fireball.setYield((float) config("flame.explosion-power", 2.0));
         fireball.getPersistentDataContainer().set(noBlockDamageKey, PersistentDataType.BYTE, (byte) 1);
 
-        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_BLAZE_SHOOT, 1f, 1f);
+        animations.flameTrail(fireball);
     }
 
     /** Chain Sword: pulls the nearest player in range to just in front of the caster. */
     private void chain(Player player) {
 
-        if (cooldowns.blocked(player, WeaponType.CHAIN, cooldown(WeaponType.CHAIN))) return;
+        if (cooldowns.blocked(player, WeaponType.CHAIN, items.cooldown(WeaponType.CHAIN))) return;
 
         Player target = nearestOtherPlayer(player, config("chain.radius", 10.0));
 
@@ -77,36 +81,37 @@ public final class WeaponListener implements Listener {
         // Never teleport someone into a wall either.
         if (!isSafeStand(destination)) destination = player.getLocation();
 
+        animations.chainPull(player, target.getLocation());
+
         target.teleport(destination);
         target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS,
                 (int) config("chain.slowness-ticks", 60.0), 1));
         target.damage(config("chain.damage", 2.0));
-
-        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1f);
-        player.getWorld().playSound(target.getLocation(), Sound.BLOCK_CHAIN_BREAK, 1f, 1f);
     }
 
     /** Life Stealer: regeneration plus an instant heal. */
     private void lifesteal(Player player) {
 
-        if (cooldowns.blocked(player, WeaponType.LIFESTEAL, cooldown(WeaponType.LIFESTEAL))) return;
+        if (cooldowns.blocked(player, WeaponType.LIFESTEAL, items.cooldown(WeaponType.LIFESTEAL))) return;
+
+        animations.lifestealDrain(player);
 
         player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION,
                 (int) config("lifesteal.regeneration-ticks", 400.0),
                 (int) config("lifesteal.regeneration-amplifier", 1.0)));
 
         player.heal(config("lifesteal.heal", 4.0));
-
-        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_WITCH_DRINK, 1f, 1f);
     }
 
     /** Shockwave Axe: knocks back and damages everything nearby. */
     private void shockwave(Player player) {
 
-        if (cooldowns.blocked(player, WeaponType.AXE, cooldown(WeaponType.AXE))) return;
+        if (cooldowns.blocked(player, WeaponType.AXE, items.cooldown(WeaponType.AXE))) return;
 
         double radius = config("axe.radius", 7.0);
         double knockback = config("axe.knockback", 1.5);
+
+        animations.shockwave(player, radius);
 
         for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
 
@@ -121,8 +126,6 @@ public final class WeaponListener implements Listener {
 
             target.damage(config("axe.damage", 4.0));
         }
-
-        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.2f);
     }
 
     // ------------------------------------------------------------------ events
@@ -140,7 +143,7 @@ public final class WeaponListener implements Listener {
 
         // Effect-only lightning: same look and sound, but no fire and no terrain damage.
         victim.getWorld().strikeLightningEffect(victim.getLocation());
-        victim.getWorld().playSound(victim.getLocation(), Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 1f, 1f);
+        animations.zeusStrike(victim.getLocation());
         victim.damage(config("zeus.bonus-damage", 6.0));
     }
 
@@ -181,13 +184,15 @@ public final class WeaponListener implements Listener {
         // getBow() is nullable, so it is passed straight to the tag lookup.
         if (items.typeOf(event.getBow()).orElse(null) != WeaponType.WARDEN) return;
 
-        if (cooldowns.blocked(player, WeaponType.WARDEN, cooldown(WeaponType.WARDEN))) {
+        if (cooldowns.blocked(player, WeaponType.WARDEN, items.cooldown(WeaponType.WARDEN))) {
             event.setCancelled(true);
             return;
         }
 
         double radius = config("warden.radius", 15.0);
         int duration = (int) config("warden.effect-ticks", 100.0);
+
+        animations.wardenBlast(player);
 
         for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
 
@@ -197,8 +202,6 @@ public final class WeaponListener implements Listener {
             target.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, duration, 1));
             target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, duration, 1));
         }
-
-        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_WARDEN_SONIC_BOOM, 1f, 1f);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -210,11 +213,13 @@ public final class WeaponListener implements Listener {
         if (!player.hasPermission("customweapons.use")) return;
         if (!holdsIceBow(player)) return;
 
-        if (cooldowns.blocked(player, WeaponType.ICEBOW, cooldown(WeaponType.ICEBOW))) return;
+        if (cooldowns.blocked(player, WeaponType.ICEBOW, items.cooldown(WeaponType.ICEBOW))) return;
 
         Location impact = arrow.getLocation();
         World world = impact.getWorld();
         double radius = config("icebow.radius", 2.0);
+
+        animations.frostBurst(impact, radius);
 
         int r = (int) Math.ceil(radius);
         int ix = impact.getBlockX();
@@ -241,8 +246,6 @@ public final class WeaponListener implements Listener {
             target.damage(config("icebow.damage", 6.0));
             target.setFreezeTicks((int) config("icebow.freeze-ticks", 200.0));
         }
-
-        world.playSound(impact, Sound.BLOCK_GLASS_BREAK, 1f, 1f);
     }
 
     /** Strips the block list from our own fireballs so the ability cannot destroy builds. */
@@ -295,10 +298,6 @@ public final class WeaponListener implements Listener {
     private boolean isSafeStand(Location location) {
         return location.getBlock().isPassable()
                 && location.getBlock().getRelative(BlockFace.UP).isPassable();
-    }
-
-    private int cooldown(WeaponType type) {
-        return plugin.getConfig().getInt("cooldowns." + type.id(), type.defaultCooldown());
     }
 
     private double config(String path, double fallback) {

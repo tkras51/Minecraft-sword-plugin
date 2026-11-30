@@ -15,15 +15,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** {@code /weapon <list|reload|weapon-id> [player]} */
+/** {@code /weapon <list|shop|reload|setprice|weapon-id> [args]} */
 public final class WeaponCommand implements CommandExecutor, TabCompleter {
 
     private final CustomWeapons plugin;
     private final WeaponItems items;
+    private final ShopGui shop;
 
-    WeaponCommand(CustomWeapons plugin, WeaponItems items) {
+    WeaponCommand(CustomWeapons plugin, WeaponItems items, ShopGui shop) {
         this.plugin = plugin;
         this.items = items;
+        this.shop = shop;
     }
 
     @Override
@@ -34,22 +36,50 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        if (args[0].equalsIgnoreCase("reload")) {
+        switch (args[0].toLowerCase(Locale.ROOT)) {
 
-            if (!sender.hasPermission("customweapons.reload")) {
-                sender.sendMessage(Component.text("You do not have permission to do that.", NamedTextColor.RED));
+            case "shop", "gui" -> {
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage(Text.message(plugin, "messages.player-only",
+                            "%prefix%<red>Only players can open the shop."));
+                    return true;
+                }
+                shop.open(player);
                 return true;
             }
 
-            plugin.reloadConfig();
-            sender.sendMessage(Component.text("CustomWeapons configuration reloaded.", NamedTextColor.GREEN));
-            return true;
+            case "reload" -> {
+                if (!sender.hasPermission("customweapons.reload")) {
+                    sender.sendMessage(Text.message(plugin, "messages.no-permission",
+                            "%prefix%<red>You do not have permission to do that."));
+                    return true;
+                }
+                plugin.reload();
+                sender.sendMessage(Text.message(plugin, "messages.reloaded",
+                        "%prefix%<green>CustomWeapons configuration reloaded."));
+                return true;
+            }
+
+            case "setprice" -> {
+                return setPrice(sender, args);
+            }
+
+            default -> {
+                // Falls through to the give-a-weapon form below.
+            }
         }
 
         WeaponType type = WeaponType.byId(args[0]);
 
         if (type == null) {
-            sender.sendMessage(Component.text("Unknown weapon: " + args[0], NamedTextColor.RED));
+            sender.sendMessage(Text.message(plugin, "messages.unknown-weapon",
+                    "%prefix%<red>Unknown weapon: <white>%input%", "%input%", args[0]));
+            return true;
+        }
+
+        if (!sender.hasPermission("customweapons.give")) {
+            sender.sendMessage(Text.message(plugin, "messages.no-permission",
+                    "%prefix%<red>You do not have permission to hand out weapons."));
             return true;
         }
 
@@ -64,13 +94,62 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
             target.getWorld().dropItemNaturally(target.getLocation(), drop);
         }
 
-        target.sendMessage(Component.text("You received a ", NamedTextColor.GRAY).append(type.displayName()));
+        target.sendMessage(Text.message(plugin, "messages.received",
+                "%prefix%<gray>You received %weapon%<gray>.", "%weapon%", items.rawName(type)));
 
         if (!target.equals(sender)) {
-            sender.sendMessage(Component.text("Gave ", NamedTextColor.GRAY)
-                    .append(type.displayName())
-                    .append(Component.text(" to " + target.getName(), NamedTextColor.GRAY)));
+            sender.sendMessage(Text.message(plugin, "messages.gave",
+                    "%prefix%<gray>Gave %weapon% <gray>to <white>%player%<gray>.",
+                    "%weapon%", items.rawName(type), "%player%", target.getName()));
         }
+
+        return true;
+    }
+
+    private boolean setPrice(CommandSender sender, String[] args) {
+
+        if (!sender.hasPermission("customweapons.admin")) {
+            sender.sendMessage(Text.message(plugin, "messages.no-permission",
+                    "%prefix%<red>You do not have permission to change shop prices."));
+            return true;
+        }
+
+        if (args.length < 3) {
+            sender.sendMessage(Component.text("Usage: /weapon setprice <weapon> <price>", NamedTextColor.RED));
+            return true;
+        }
+
+        WeaponType type = WeaponType.byId(args[1]);
+
+        if (type == null) {
+            sender.sendMessage(Text.message(plugin, "messages.unknown-weapon",
+                    "%prefix%<red>Unknown weapon: <white>%input%", "%input%", args[1]));
+            return true;
+        }
+
+        double price;
+
+        try {
+            price = Double.parseDouble(args[2]);
+        } catch (NumberFormatException ex) {
+            sender.sendMessage(Component.text("Price must be a number, for example 64 or 250.", NamedTextColor.RED));
+            return true;
+        }
+
+        if (price < 0) {
+            sender.sendMessage(Component.text("Price cannot be negative.", NamedTextColor.RED));
+            return true;
+        }
+
+        plugin.getConfig().set("shop.items." + type.id() + ".price", price);
+        plugin.saveConfig();
+        shop.rebuild();
+
+        String formatted = price == Math.rint(price) ? String.valueOf((long) price) : String.valueOf(price);
+
+        sender.sendMessage(Text.message(plugin, "messages.price-set",
+                "%prefix%<green>%weapon% <green>now costs <gold>%price%<green>.",
+                "%weapon%", items.rawName(type), "%price%", formatted));
 
         return true;
     }
@@ -82,7 +161,8 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
             Player target = Bukkit.getPlayerExact(args[1]);
 
             if (target == null) {
-                sender.sendMessage(Component.text("Player not found: " + args[1], NamedTextColor.RED));
+                sender.sendMessage(Text.message(plugin, "messages.no-target",
+                        "%prefix%<red>Player not found: <white>%input%", "%input%", args[1]));
             }
 
             return target;
@@ -101,12 +181,19 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
 
         for (WeaponType type : WeaponType.values()) {
 
-            int cooldown = plugin.getConfig().getInt("cooldowns." + type.id(), type.defaultCooldown());
+            int cooldown = items.cooldown(type);
 
             sender.sendMessage(Component.text("  /weapon " + type.id() + " ", NamedTextColor.YELLOW)
-                    .append(type.displayName())
-                    .append(Component.text(cooldown > 0 ? " (" + cooldown + "s cooldown)" : "", NamedTextColor.GRAY)));
+                    .append(Text.item(items.rawName(type)))
+                    .append(Component.text(cooldown > 0
+                            ? "  (" + type.keybind() + ", " + cooldown + "s cooldown)"
+                            : "  (" + type.keybind() + ")", NamedTextColor.GRAY)));
         }
+
+        sender.sendMessage(Component.text("  /weapon shop", NamedTextColor.YELLOW)
+                .append(Component.text("  open the shop GUI", NamedTextColor.GRAY)));
+        sender.sendMessage(Component.text("  /weapon setprice <weapon> <price>", NamedTextColor.YELLOW)
+                .append(Component.text("  re-price a shop entry", NamedTextColor.GRAY)));
     }
 
     @Override
@@ -122,8 +209,9 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
                 if (type.id().startsWith(prefix)) suggestions.add(type.id());
             }
 
-            if ("list".startsWith(prefix)) suggestions.add("list");
-            if ("reload".startsWith(prefix)) suggestions.add("reload");
+            for (String sub : List.of("list", "shop", "reload", "setprice")) {
+                if (sub.startsWith(prefix)) suggestions.add(sub);
+            }
 
             return suggestions;
         }
@@ -131,6 +219,13 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
         if (args.length == 2) {
 
             String prefix = args[1].toLowerCase(Locale.ROOT);
+
+            if (args[0].equalsIgnoreCase("setprice")) {
+                for (WeaponType type : WeaponType.values()) {
+                    if (type.id().startsWith(prefix)) suggestions.add(type.id());
+                }
+                return suggestions;
+            }
 
             for (Player player : Bukkit.getOnlinePlayers()) {
                 if (player.getName().toLowerCase(Locale.ROOT).startsWith(prefix)) {

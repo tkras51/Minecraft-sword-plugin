@@ -1,7 +1,36 @@
-# CustomWeapons
-# Cooldowns are in seconds. 0 disables the cooldown for that weapon.
-# Ticks are 1/20 second, so 100 ticks = 5 seconds.
+# CustomWeapons 2.0
+#
+# Everything a server is likely to change lives here: cooldowns, ability tuning, the
+# weapon names and lore, and the shop menu (layout, prices, currency, filler, text).
+# Run /weapon reload after editing - no restart needed.
+#
+# All text is MiniMessage (https://docs.advntr.dev/minimessage/format.html), so
+# <gradient:#ff3d00:#ffab00>, <bold>, <italic>, <rainbow> and <font:...> all work.
+# Vanilla fonts that need no resource pack: minecraft:default, minecraft:uniform,
+# minecraft:alt. Any font a resource pack adds can be used as <font:pack:name>.
+#
+# Placeholders available in weapon text:
+#   %description%  the weapon's flavour line
+#   %ability%      the ability name
+#   %keybind%      how the ability is triggered
+#   %cooldown%     the cooldown in seconds
+#   %id%           the weapon id
 
+# ---- master toggles -------------------------------------------------------
+animations:
+  enabled: true      # all particle animations
+  flame: true        # per-weapon switches
+  zeus: true
+  chain: true
+  lifesteal: true
+  axe: true
+  warden: true
+  icebow: true
+
+sounds:
+  enabled: true      # ability sounds and shop clicks
+
+# ---- cooldowns (seconds, 0 = no cooldown) --------------------------------
 cooldowns:
   flame: 60
   chain: 20
@@ -9,9 +38,93 @@ cooldowns:
   axe: 30
   warden: 60
   icebow: 60
+  zeus: 0
 
+# ---- per-weapon item appearance and text --------------------------------
+# material:          override the base item (any Bukkit material name)
+# glint:             show the enchantment shimmer
+# custom-model-data: resource-pack model number, 0 = off
+weapons:
+  flame:
+    material: NETHERITE_SWORD
+    glint: true
+    custom-model-data: 0
+    display-name: "<gradient:#ff3d00:#ffab00><bold>Flame Sword</bold></gradient>"
+    lore:
+      - "<gray><italic>%description%"
+      - ""
+      - "<dark_gray>┃ <gray>Ability: <white>%ability%"
+      - "<dark_gray>┃ <gray>Trigger: <font:minecraft:uniform><aqua>%keybind%</aqua></font>"
+      - "<dark_gray>┃ <gray>Cooldown: <red>%cooldown%s"
+  zeus:
+    material: NETHERITE_SWORD
+    glint: true
+    custom-model-data: 0
+    display-name: "<gradient:#fff59d:#f9a825><bold>Zeus Sword</bold></gradient>"
+    lore:
+      - "<gray><italic>%description%"
+      - ""
+      - "<dark_gray>┃ <gray>Ability: <white>%ability%"
+      - "<dark_gray>┃ <gray>Trigger: <font:minecraft:uniform><aqua>%keybind%</aqua></font>"
+      - "<dark_gray>┃ <gray>Cooldown: <red>%cooldown%s"
+  chain:
+    material: NETHERITE_SWORD
+    glint: true
+    custom-model-data: 0
+    display-name: "<gradient:#84ffff:#2979ff><bold>Chain Sword</bold></gradient>"
+    lore:
+      - "<gray><italic>%description%"
+      - ""
+      - "<dark_gray>┃ <gray>Ability: <white>%ability%"
+      - "<dark_gray>┃ <gray>Trigger: <font:minecraft:uniform><aqua>%keybind%</aqua></font>"
+      - "<dark_gray>┃ <gray>Cooldown: <red>%cooldown%s"
+  lifesteal:
+    material: NETHERITE_SWORD
+    glint: true
+    custom-model-data: 0
+    display-name: "<gradient:#ff5252:#7b1fa2><bold>Life Stealer</bold></gradient>"
+    lore:
+      - "<gray><italic>%description%"
+      - ""
+      - "<dark_gray>┃ <gray>Ability: <white>%ability%"
+      - "<dark_gray>┃ <gray>Trigger: <font:minecraft:uniform><aqua>%keybind%</aqua></font>"
+      - "<dark_gray>┃ <gray>Cooldown: <red>%cooldown%s"
+  axe:
+    material: NETHERITE_AXE
+    glint: true
+    custom-model-data: 0
+    display-name: "<gradient:#ffe082:#ef6c00><bold>Shockwave Axe</bold></gradient>"
+    lore:
+      - "<gray><italic>%description%"
+      - ""
+      - "<dark_gray>┃ <gray>Ability: <white>%ability%"
+      - "<dark_gray>┃ <gray>Trigger: <font:minecraft:uniform><aqua>%keybind%</aqua></font>"
+      - "<dark_gray>┃ <gray>Cooldown: <red>%cooldown%s"
+  warden:
+    material: CROSSBOW
+    glint: true
+    custom-model-data: 0
+    display-name: "<gradient:#64ffda:#004d40><bold>Warden Crossbow</bold></gradient>"
+    lore:
+      - "<gray><italic>%description%"
+      - ""
+      - "<dark_gray>┃ <gray>Ability: <white>%ability%"
+      - "<dark_gray>┃ <gray>Trigger: <font:minecraft:uniform><aqua>%keybind%</aqua></font>"
+      - "<dark_gray>┃ <gray>Cooldown: <red>%cooldown%s"
+  icebow:
+    material: BOW
+    glint: true
+    custom-model-data: 0
+    display-name: "<gradient:#e1f5fe:#4fc3f7><bold>Ice Bow</bold></gradient>"
+    lore:
+      - "<gray><italic>%description%"
+      - ""
+      - "<dark_gray>┃ <gray>Ability: <white>%ability%"
+      - "<dark_gray>┃ <gray>Trigger: <font:minecraft:uniform><aqua>%keybind%</aqua></font>"
+      - "<dark_gray>┃ <gray>Cooldown: <red>%cooldown%s"
+
+# ---- ability tuning -------------------------------------------------------
 flame:
-  # Explosion strength. Blocks are never destroyed, only entities take damage.
   explosion-power: 2.0
 
 chain:
@@ -44,3 +157,98 @@ icebow:
   radius: 2.0
   damage: 6.0
   freeze-ticks: 200
+
+# ---- shop GUI ------------------------------------------------------------
+# Every weapon in the shop is obtainable by clicking it. Re-arrange with slot,
+# re-price with price, hide with enabled, or hide all with shop.enabled.
+shop:
+  enabled: true
+  require-permission: false    # true = only players with customweapons.shop can open it
+  title: "<gradient:#6a11cb:#2575fc><bold>Weapon Shop</bold></gradient>"
+  rows: 6                      # 1-6 (9 slots per row)
+  close-on-buy: false
+  price-line: "<dark_gray>┃ <gray>Price: <gold>%price%"
+  purchase-line: "<green><bold>Click to buy</bold>"
+  free-label: "<green>Free"
+  item-format: "%amount%x %item%"     # used when currency.mode is item
+  vault-format: "$%amount%"           # used when currency.mode is vault
+
+  # Slots left empty are filled with this. Set material to AIR for no filler.
+  filler:
+    material: BLACK_STAINED_GLASS_PANE
+    name: " "
+
+  # mode: item  - pay with the material below (works with no economy plugin)
+  #       vault - charge through Vault (EssentialsX, CMI, etc.)
+  #       free  - hand weapons out for nothing
+  currency:
+    mode: item
+    item: DIAMOND
+
+  items:
+    flame:
+      slot: 10
+      price: 64
+      enabled: true
+      permission: ""        # extra permission node required to buy, blank = none
+      display-name: ""      # blank = use the weapon's own name
+      lore: []              # extra lines appended to this entry
+    zeus:
+      slot: 11
+      price: 96
+      enabled: true
+      permission: ""
+      display-name: ""
+      lore: []
+    chain:
+      slot: 12
+      price: 48
+      enabled: true
+      permission: ""
+      display-name: ""
+      lore: []
+    lifesteal:
+      slot: 13
+      price: 128
+      enabled: true
+      permission: ""
+      display-name: ""
+      lore: []
+    axe:
+      slot: 14
+      price: 80
+      enabled: true
+      permission: ""
+      display-name: ""
+      lore: []
+    warden:
+      slot: 15
+      price: 112
+      enabled: true
+      permission: ""
+      display-name: ""
+      lore: []
+    icebow:
+      slot: 16
+      price: 72
+      enabled: true
+      permission: ""
+      display-name: ""
+      lore: []
+
+# ---- messages (MiniMessage, %prefix% is prepended where used) ------------
+messages:
+  prefix: "<gradient:#6a11cb:#2575fc><bold>Weapons</bold></gradient> <dark_gray>» "
+  no-permission: "%prefix%<red>You do not have permission to do that."
+  shop-disabled: "%prefix%<red>The shop is disabled on this server."
+  cannot-afford: "%prefix%<red>You cannot afford %weapon%<gray> (<gold>%price%<gray>)."
+  bought: "%prefix%<green>You bought %weapon% <gray>for <gold>%price%<gray>."
+  inventory-full: "%prefix%<yellow>Your inventory was full, so the weapon landed at your feet."
+  no-economy: "%prefix%<red>The shop is not configured with a working currency."
+  unknown-weapon: "%prefix%<red>Unknown weapon: <white>%input%"
+  no-target: "%prefix%<red>Player not found: <white>%input%"
+  player-only: "%prefix%<red>Only players can do that."
+  received: "%prefix%<gray>You received %weapon%<gray>."
+  gave: "%prefix%<gray>Gave %weapon% <gray>to <white>%player%<gray>."
+  reloaded: "%prefix%<green>CustomWeapons configuration reloaded."
+  price-set: "%prefix%<green>%weapon% <green>now costs <gold>%price%<green>."

@@ -3,20 +3,30 @@ version: '${project.version}'
 main: me.thomas.customweapons.CustomWeapons
 api-version: '1.21'
 author: Thomas
-description: Custom weapons with on-hit and sneak-right-click abilities.
+description: Seven custom weapons with animated abilities, MiniMessage names and a configurable shop GUI.
+website: https://github.com/tkras51/Minecraft-sword-plugin
+softdepend: [Vault]
 commands:
   weapon:
-    description: Give yourself or another player a custom weapon
-    usage: /weapon <list|reload|flame|zeus|chain|lifesteal|axe|warden|icebow> [player]
-    aliases: [cw]
-    permission: customweapons.give
+    description: Weapons, shop and admin tools
+    usage: /weapon <list|shop|reload|setprice|weapon-id> [args]
+    aliases: [cw, weapons]
 permissions:
-  customweapons.give:
-    description: Allows /weapon to hand out custom weapons
-    default: op
+  customweapons.command:
+    description: Allows using /weapon list and /weapon shop
+    default: true
   customweapons.use:
     description: Allows activating custom weapon abilities
     default: true
+  customweapons.shop:
+    description: Allows opening the weapon shop when shop.require-permission is true
+    default: true
+  customweapons.give:
+    description: Allows /weapon <id> to hand out custom weapons
+    default: op
   customweapons.reload:
     description: Allows /weapon reload
+    default: op
+  customweapons.admin:
+    description: Allows /weapon setprice
     default: op
