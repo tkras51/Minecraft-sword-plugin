@@ -10,6 +10,13 @@ format:
   cooldown-text: "<red><bold>%seconds%s</bold></red>"
   separator: " <dark_gray>|</dark_gray> "
   decimal-places: 0
+  compact-separator: "<dark_gray>|</dark_gray>"
+sounds:
+  ability-ready:
+    enabled: false
+    sound: ENTITY_EXPERIENCE_ORB_PICKUP
+    volume: 0.5
+    pitch: 1.2
 weapons:
   flame:
     ready: "<gradient:#ffab00:#ff3d00><bold>READY</bold></gradient>"

@@ -48,6 +48,7 @@ public final class WeaponHud implements Listener {
         int nextRender=0;
         boolean visible;
         String previous="";
+        final EnumMap<WeaponType,Boolean> previousReady=new EnumMap<>(WeaponType.class);
         Component rendered=Component.empty();
     }
     private void tick(Player player,State state) {
@@ -56,7 +57,7 @@ public final class WeaponHud implements Listener {
             if(state.visible)player.sendActionBar(Component.empty()); state.visible=false; return;
         }
         if(state.nextScan<=0) {
-            LinkedHashSet<WeaponType> unique=new LinkedHashSet<>();
+            List<WeaponType> unique=new ArrayList<>();
             var inv=player.getInventory();
             var storage=inv.getStorageContents();
             for(int i=0;i<storage.length;i++) {
@@ -64,8 +65,7 @@ public final class WeaponHud implements Listener {
                 items.typeOf(storage[i]).ifPresent(unique::add);
             }
             if(c.getBoolean("display.include-offhand",true))items.typeOf(inv.getItemInOffHand()).ifPresent(unique::add);
-            state.weapons=c.getString("display.ordering","inventory").equalsIgnoreCase("fixed")
-                ? unique.stream().sorted().toList():List.copyOf(unique);
+            state.weapons=HudFormatting.inventoryOrder(unique,c.getString("display.ordering","inventory").equalsIgnoreCase("fixed"),Comparator.naturalOrder());
             state.nextScan=Math.max(5,c.getInt("inventory-reconciliation-ticks",20));
         }
         state.nextScan-=5;
@@ -75,17 +75,21 @@ public final class WeaponHud implements Listener {
         }
         if (state.nextRender>0 && state.visible) {state.nextRender-=5; return;}
         state.nextRender=Math.max(5,Math.min(30,c.getInt("refresh-interval-ticks",5)))-5;
-        StringJoiner text=new StringJoiner(c.getString("format.separator"," <dark_gray>|</dark_gray> "));
+        List<String> segments=new ArrayList<>(state.weapons.size());
         for(WeaponType type:state.weapons) {
             long ms=cooldowns.remaining(player.getUniqueId(),type.id());
             int decimals=Math.max(0,Math.min(2,c.getInt("format.decimal-places",0)));
-            double factor=Math.pow(10,decimals);
-            String seconds=String.format(Locale.ROOT,"%."+decimals+"f",Math.ceil(ms*factor/1000)/factor);
+            String seconds=HudFormatting.seconds(ms,decimals);
+            Boolean wasReady=state.previousReady.put(type,ms==0);
+            if(ms==0 && Boolean.FALSE.equals(wasReady) && c.getBoolean("sounds.ability-ready.enabled",false)){
+                try {player.playSound(player.getLocation(),org.bukkit.Sound.valueOf(c.getString("sounds.ability-ready.sound","ENTITY_EXPERIENCE_ORB_PICKUP")), (float)c.getDouble("sounds.ability-ready.volume",.5),(float)c.getDouble("sounds.ability-ready.pitch",1.2));}catch(IllegalArgumentException ignored){}
+            }
             String ready=c.getString("weapons."+type.id()+".ready","<green><bold>READY</bold></green>");
             String segment=ms==0?ready:c.getString("format.cooldown-text","<red><bold>%seconds%s</bold></red>");
-            text.add(Text.replace(segment,"%weapon%",items.rawName(type),"%weapon_id%",type.id(),"%seconds%",seconds,"%remaining_ms%",Long.toString(ms),"%cooldown%",Integer.toString(items.cooldown(type)),"%ready%",ready));
+            segments.add(Text.replace(segment,"%weapon%",items.rawName(type),"%weapon_id%",type.id(),"%seconds%",seconds,"%remaining_ms%",Long.toString(ms),"%cooldown%",Integer.toString(items.cooldown(type)),"%ready%",ready));
         }
-        String raw=text.toString();
+        state.previousReady.keySet().retainAll(state.weapons);
+        String raw=HudFormatting.join(segments,c.getString("format.separator"," <dark_gray>|</dark_gray> "),c.getString("format.compact-separator","<dark_gray>|</dark_gray>"));
         if(!raw.equals(state.previous)){state.previous=raw;state.rendered=Text.parse(raw);}
         player.sendActionBar(state.rendered); state.visible=true;
     }
