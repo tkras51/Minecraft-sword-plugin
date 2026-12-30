@@ -1,3 +1,11 @@
+# 5.0.1 development
+- Fixed vertical-pitch Dash and Chain direction.
+- Named cooldown segments, persisted display mode, automatic multi-bossbar overflow and safer session tracking.
+- Shared configurable purple menu palette, mastery progress, persistent weapon discovery and cached leaderboard names.
+- Per-weapon target/world filters, Warden same-tick shot deduplication, Zeus cooldown finalization, streak/assist improvements.
+- Removed server-specific soft dependency; preserved all canonical weapon IDs and gradients.
+- 13 unit tests passing; see TESTING.md for live outcomes.
+
 # 5.0.0 development
 - Corrected diagnostic client's crouch protocol; first Paper live Speed + Shield cooldown combination passed.
 - Explicit source context for secondary damage and Zeus bonus; independent per-attacker repeat-victim XP windows persisted in SQLite.

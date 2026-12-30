@@ -20,3 +20,10 @@
 - Keep temporary ice opt-in and source-water-only until hard crash and protection integration tests pass. Journal writes are synchronous and limited to nine candidate blocks per shot; this is a conservative experimental implementation, not yet a performance-tested production solution.
 - Use official WorldGuard region query shape and optional PlaceholderAPI expansion. Do not introduce blanket anti-cheat bypasses. Cross-region combat remains fail-closed until a safe and tested handoff is implemented.
 - Frostbound model IDs remain disabled without a matching pack; no visual quality claims without user screenshots.
+
+## 5.0.1 reliability and interface patch
+- Dash and Chain derive horizontal motion from yaw regardless of pitch. Dash still requires a safe path; it cannot be used to phase through terrain.
+- Default cooldown HUD mode is auto: compact named action-bar segments for four or fewer weapons, stacked purple boss bars for larger inventories. Users can persist a preferred mode via /cw hud; separate mode avoids other plugins' action-bar conflicts. Existing ready gradients and item gradients remain intact.
+- Shared menus.yml purple palette applies to all inventories; explicit non-default shop filler/title overrides are preserved. Shop price, currency, IDs and progression data are not reset. GUI layouts use vanilla materials only.
+- No SkiesCore soft dependency: integration remains through the public API. Configurable target and world filters default to existing safe behaviour; distinct Folia regions still fail closed.
+- Discovery is recorded as observed inventory possession, purchases or activations; it is not an ownership entitlement. Cosmetic selection is stored on the item itself.

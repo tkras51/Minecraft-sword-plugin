@@ -42,3 +42,12 @@
 - [x] Final 5.0.0 JAR: Paper 1.21.4-232 and Folia 1.21.4-6 smoke both PASS (Speed + Shield concurrent cooldowns, all six inventory opens, admin XP command).
 - [x] PlaceholderAPI 2.11.6 registered on Paper and returned 100 Speed XP; both databases contained XP and activation rows after shutdown.
 - [ ] GUI clicks and looks, actual reward dispatch, full stats persistence, and all remaining integrations still require validation.
+
+## 5.0.1
+- [x] Fixed horizontal yaw for Dash/Chain and expanded movement hazard checks.
+- [x] HUD mode command, labels, bossbar overflow fallback, persistent per-player selection, safer task registration, packaged fallback defaults and inventory scan.
+- [x] Purple shared menu frame, titles, navigational controls and purchase confirmation, mastery progress bars.
+- [x] Per-weapon world and target rules, Warden tick-level shot deduplication, Zeus accepted-damage cooldown, cooldown chat suppression.
+- [x] Persisted discovered weapons and player names, streak reset, assist eligibility and master level-up notification.
+- [x] Java 21 Maven clean package passed 13 unit tests.
+- [ ] Full combat, real cross-region combat, third-party protection, anti-cheat, Vault and hard-crash tests; screenshot review.
