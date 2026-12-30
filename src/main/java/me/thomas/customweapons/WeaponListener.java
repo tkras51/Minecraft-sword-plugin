@@ -90,13 +90,9 @@ public final class WeaponListener implements Listener {
             return;
         }
 
-        Vector facing = player.getEyeLocation().getDirection().setY(0);
+        Vector facing = Directions.horizontal(player.getLocation().getYaw());
 
-        // Looking straight up or down leaves a zero-length vector, and normalize() on
-        // that yields NaN coordinates. Fall back to the caster's own spot instead.
-        Location destination = facing.lengthSquared() < 0.01
-                ? player.getLocation()
-                : player.getLocation().add(facing.normalize().multiply(config("chain.pull-distance", 2.0)));
+        Location destination = player.getLocation().add(facing.multiply(config("chain.pull-distance", 2.0)));
 
         // Never teleport someone into a wall either.
         if (!isSafeStand(destination)) return;
@@ -179,7 +175,7 @@ public final class WeaponListener implements Listener {
                 || !eligible(player,victim,10)) return;
         if (event.getCause()!=EntityDamageEvent.DamageCause.ENTITY_ATTACK || event.getFinalDamage()<=0) return;
         WeaponType type=activeWeapon(player);
-        if(type==WeaponType.ZEUS && random.nextInt(100)<plugin.getConfig().getInt("zeus.lightning-chance-percent",20)
+        if(type==WeaponType.ZEUS && plugin.getConfig().getBoolean("weapons.zeus.enabled",true) && random.nextInt(100)<plugin.getConfig().getInt("zeus.lightning-chance-percent",20)
                 && !cooldowns.blocked(player,type,items.cooldown(type))) {
             event.setDamage(event.getDamage()+config("zeus.bonus-damage",6));
             CombatContext.mark(event, new CombatContext.Source(player.getUniqueId(), type));
@@ -191,7 +187,7 @@ public final class WeaponListener implements Listener {
     public void poisonHit(EntityDamageByEntityEvent event) {
         if (secondary.get()!=null || !(event.getDamager() instanceof Player player) || !(event.getEntity() instanceof LivingEntity target)
             || event.getFinalDamage()<=0 || event.getCause()!=EntityDamageEvent.DamageCause.ENTITY_ATTACK
-            ||activeWeapon(player)!=WeaponType.POISON || !eligible(player,target,10))return;
+            ||activeWeapon(player)!=WeaponType.POISON || !plugin.getConfig().getBoolean("weapons.poison.enabled",true) || !eligible(player,target,10))return;
         Long expiry=poison.remove(player.getUniqueId());
         if(expiry!=null&&expiry>System.currentTimeMillis()){
             target.addPotionEffect(new PotionEffect(PotionEffectType.POISON,(int)config("poison.duration-ticks",100),(int)config("poison.amplifier",0)));
@@ -397,15 +393,20 @@ public final class WeaponListener implements Listener {
         if(!Threads.owned(location) || !allowed(location))return false;
         Block feet=location.getBlock(), head=feet.getRelative(BlockFace.UP), floor=feet.getRelative(BlockFace.DOWN);
         return feet.isPassable() && head.isPassable() && !feet.isLiquid() && !head.isLiquid()
-            && floor.getType().isSolid() && !Set.of(Material.MAGMA_BLOCK,Material.CAMPFIRE,Material.SOUL_CAMPFIRE,Material.CACTUS).contains(floor.getType());
+            && floor.getType().isSolid() && !hazard(floor.getType()) && !hazard(feet.getType()) && !hazard(head.getType());
     }
 
+    private boolean hazard(Material material){return switch(material){
+        case LAVA,FIRE,SOUL_FIRE,MAGMA_BLOCK,CAMPFIRE,SOUL_CAMPFIRE,CACTUS,POWDER_SNOW,SWEET_BERRY_BUSH,WITHER_ROSE -> true;
+        default -> false;
+    };}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void dashPath(PlayerMoveEvent event){
         Player player=event.getPlayer();UUID id=player.getUniqueId();
         Long until=dashing.get(id);
         if(until==null)return;
         if(until<System.currentTimeMillis()){dashing.remove(id,until);return;}
+        if(!event.hasChangedPosition())return;
         if(!safePath(event.getFrom(),event.getTo(),false)){
             event.setCancelled(true);player.setVelocity(new Vector());dashing.remove(id,until);
         }
@@ -422,7 +423,9 @@ public final class WeaponListener implements Listener {
         Vector delta=to.toVector().subtract(from.toVector());
         for(int i=0;i<=steps;i++){
             Location pos=from.clone().add(delta.clone().multiply((double)i/steps));
-            if(!Threads.owned(pos)||!allowed(pos)||!pos.getBlock().isPassable()||!pos.getBlock().getRelative(BlockFace.UP).isPassable())return false;
+            if(!Threads.owned(pos)||!allowed(pos))return false;
+            Block feet=pos.getBlock(),head=feet.getRelative(BlockFace.UP);
+            if(!feet.isPassable()||!head.isPassable()||feet.isLiquid()||head.isLiquid()||hazard(feet.getType())||hazard(head.getType()))return false;
             if(stand&&!isSafeStand(pos))return false;
         }
         return true;
@@ -466,8 +469,7 @@ public final class WeaponListener implements Listener {
         if(plugin.getConfig().getBoolean("animations.enabled",true))player.getWorld().spawnParticle(particle,player.getLocation().add(0,1,0),14,.4,.4,.4,0);
     }
     private void move(Player player,WeaponType type){
-        Location start=player.getLocation(); Vector direction=start.getDirection().setY(0);
-        if(direction.lengthSquared()<.01)return; direction.normalize();
+        Location start=player.getLocation(); Vector direction=Directions.horizontal(start.getYaw());
         double range=Math.max(0,Math.min(16,config(type.id()+".distance",type==WeaponType.DASH?5:6)));
         Location last=null;
         for(double d=.25;d<=range;d+=.25){
