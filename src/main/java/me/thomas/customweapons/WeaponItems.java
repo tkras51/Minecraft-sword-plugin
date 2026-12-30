@@ -23,7 +23,7 @@ public final class WeaponItems {
 
     WeaponItems(CustomWeapons plugin) {
         this.plugin = plugin;
-        this.weaponKey = new NamespacedKey(plugin, "weapon");
+        this.weaponKey = new NamespacedKey("customweapons", "weapon");
     }
 
     public ItemStack create(WeaponType type) {
@@ -54,7 +54,7 @@ public final class WeaponItems {
 
         if (configured != null && !configured.isBlank()) {
             Material parsed = Material.matchMaterial(configured);
-            if (parsed != null) return parsed;
+            if (parsed != null && parsed.isItem() && !parsed.isAir()) return parsed;
         }
 
         return type.material();
@@ -105,6 +105,7 @@ public final class WeaponItems {
         if (meta == null) return Optional.empty();
 
         String id = meta.getPersistentDataContainer().get(weaponKey, PersistentDataType.STRING);
+        if (id == null) id = meta.getPersistentDataContainer().get(new NamespacedKey("skiesweapons", "weapon"), PersistentDataType.STRING);
         if (id == null) return Optional.empty();
 
         return Optional.ofNullable(WeaponType.byId(id));

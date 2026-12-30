@@ -4,9 +4,9 @@
 
   <modelVersion>4.0.0</modelVersion>
   <groupId>me.thomas</groupId>
-  <artifactId>custom-weapons</artifactId>
-  <version>3.0</version>
-  <name>CustomWeapons</name>
+  <artifactId>skies-weapons</artifactId>
+  <version>4.0.0</version>
+  <name>SkiesWeapons</name>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -30,7 +30,7 @@
   </dependencies>
 
   <build>
-    <finalName>CustomWeapons-${project.version}</finalName>
+    <finalName>SkiesWeapons-${project.version}</finalName>
 
     <!-- Filtering lets plugin.yml use ${project.version}, so the version is declared once. -->
     <resources>

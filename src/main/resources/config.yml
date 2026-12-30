@@ -1,4 +1,4 @@
-# CustomWeapons 2.0
+# SkiesWeapons 4.0
 #
 # Everything a server is likely to change lives here: cooldowns, ability tuning, the
 # weapon names and lore, and the shop menu (layout, prices, currency, filler, text).
@@ -238,7 +238,7 @@ shop:
 
 # ---- messages (MiniMessage, %prefix% is prepended where used) ------------
 messages:
-  prefix: "<gradient:#6a11cb:#2575fc><bold>Weapons</bold></gradient> <dark_gray>» "
+  prefix: "<gradient:#6a11cb:#2575fc><bold>SkiesWeapons</bold></gradient> <dark_gray>» "
   no-permission: "%prefix%<red>You do not have permission to do that."
   shop-disabled: "%prefix%<red>The shop is disabled on this server."
   cannot-afford: "%prefix%<red>You cannot afford %weapon%<gray> (<gold>%price%<gray>)."

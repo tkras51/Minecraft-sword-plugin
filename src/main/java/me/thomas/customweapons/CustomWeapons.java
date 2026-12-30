@@ -1,6 +1,8 @@
 package me.thomas.customweapons;
 
 import org.bukkit.Bukkit;
+import java.nio.file.*;
+import java.io.IOException;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -14,6 +16,22 @@ public final class CustomWeapons extends JavaPlugin {
     private Animations animations;
     private Economy economy;
     private ShopGui shop;
+
+    @Override
+    public void onLoad() {
+        Path destination = getDataFolder().toPath();
+        Path legacy = destination.resolveSibling("CustomWeapons");
+        if (Files.exists(destination) || !Files.isDirectory(legacy)) return;
+        try (var walk = Files.walk(legacy)) {
+            for (Path source : walk.toList()) {
+                Path target = destination.resolve(legacy.relativize(source));
+                if (Files.isDirectory(source)) Files.createDirectories(target);
+                else Files.copy(source, target);
+            }
+        } catch (IOException ex) {
+            throw new IllegalStateException("CustomWeapons migration failed; check both data folders", ex);
+        }
+    }
 
     @Override
     public void onEnable() {
@@ -34,7 +52,7 @@ public final class CustomWeapons extends JavaPlugin {
         getServer().getPluginManager().registerEvents(shop, this);
 
         WeaponCommand command = new WeaponCommand(this, items, shop);
-        var weapon = getCommand("weapon");
+        var weapon = getCommand("skiesweapons");
 
         if (weapon == null) {
             getLogger().severe("Command 'weapon' is missing from plugin.yml; the plugin will not work.");
@@ -49,7 +67,7 @@ public final class CustomWeapons extends JavaPlugin {
         Bukkit.getGlobalRegionScheduler().run(this, task ->
                 getLogger().info("Region scheduler ready."));
 
-        getLogger().info("CustomWeapons enabled with " + WeaponType.values().length
+        getLogger().info("SkiesWeapons enabled with " + WeaponType.values().length
                 + " weapons, shop currency mode '" + getConfig().getString("shop.currency.mode", "item") + "'"
                 + (economy != null && economy.available() ? " (Vault linked)" : "")
                 + ".");

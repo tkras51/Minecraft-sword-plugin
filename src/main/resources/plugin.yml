@@ -1,17 +1,17 @@
-name: CustomWeapons
+name: SkiesWeapons
 version: '${project.version}'
 main: me.thomas.customweapons.CustomWeapons
 api-version: '1.21'
 folia-supported: true
 author: Thomas
-description: Seven custom weapons with animated abilities, MiniMessage names and a configurable shop GUI. Runs on Paper and Folia.
+description: Thirteen custom weapons with animated abilities, MiniMessage names and a configurable shop GUI. Runs on Paper and Folia.
 website: https://github.com/tkras51/Minecraft-sword-plugin
 softdepend: [Vault]
 commands:
-  weapon:
+  skiesweapons:
     description: Weapons, shop and admin tools
     usage: /weapon <list|shop|reload|setprice|weapon-id> [args]
-    aliases: [cw, weapons]
+    aliases: [sw, cw, weapon, weapons]
 permissions:
   customweapons.command:
     description: Allows using /weapon list and /weapon shop

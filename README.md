@@ -1,4 +1,4 @@
-# CustomWeapons
+# SkiesWeapons (4.0 development)
 
 Seven custom weapons, each with its own animated ability, sound design, cooldown and
 configurable tuning. Names and lore use MiniMessage, and every weapon can be bought from an
@@ -42,12 +42,11 @@ teleports use `teleportAsync`, and particle spawns are skipped when the current 
 not own that spot. The same code runs on Paper, where those schedulers execute on the main
 thread.
 
-> Note: this plugin targets **Paper**, not Folia — it uses the standard Bukkit scheduler for
-> its animations.
+> Historical compatibility claims above apply to 3.0 only. See TESTING.md for 4.0 results.
 
 ## Install
 
-1. Drop `CustomWeapons-3.0.jar` into `plugins/` on Folia or Paper.
+1. Drop `SkiesWeapons-4.0.0.jar` into `plugins/` on Folia or Paper.
 2. Start the server. `config.yml` is written on first run.
 3. `/weapon shop` to browse, or `/weapon flame` to hand yourself a weapon.
 
@@ -170,7 +169,7 @@ Run `/weapon reload` after editing; no restart needed.
 mvn package
 ```
 
-The jar lands in `target/CustomWeapons-3.0.jar`. Requires JDK 21+ and Maven. The Paper API is
+The jar lands in `target/SkiesWeapons-4.0.0.jar`. Requires JDK 21+ and Maven. The Paper API is
 `provided` scope, so it is not bundled; the jar only contains the plugin classes, `plugin.yml`
 and `config.yml`.
 
