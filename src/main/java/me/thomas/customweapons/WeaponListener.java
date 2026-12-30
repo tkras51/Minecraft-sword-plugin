@@ -51,6 +51,7 @@ public final class WeaponListener implements Listener {
     private final Map<UUID, Long> dashing=new ConcurrentHashMap<>();
     private final Map<UUID, Long> poison = new ConcurrentHashMap<>();
     private final Random random = new Random();
+    private final Map<UUID,Long> feedbackAt=new ConcurrentHashMap<>();
     private final Map<UUID,Integer> wardenShotTick=new ConcurrentHashMap<>();
     private final Map<EntityDamageByEntityEvent,UUID> zeusReservations=Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -88,7 +89,7 @@ public final class WeaponListener implements Listener {
         Player target = nearestOtherPlayer(player, config("chain.radius", 10.0));
 
         if (target == null) {
-            player.sendMessage(Component.text("No target in range", NamedTextColor.GRAY));
+            feedback(player,"no-chain-target","No visible player in range.");
             return;
         }
 
@@ -97,7 +98,7 @@ public final class WeaponListener implements Listener {
         Location destination = player.getLocation().add(facing.multiply(config("chain.pull-distance", 2.0)));
 
         // Never teleport someone into a wall either.
-        if (!isSafeStand(destination)) return;
+        if (!isSafeStand(destination)) {feedback(player,"no-safe-path","No clear path for this ability.");return;}
         if (!abilityAllowed(player,destination,WeaponType.CHAIN) || !allowed(target.getLocation()) || !safePath(target.getLocation(),destination,false)) return;
         if (cooldowns.blocked(player, WeaponType.CHAIN, items.cooldown(WeaponType.CHAIN))) return;
 
@@ -178,7 +179,7 @@ public final class WeaponListener implements Listener {
         if (event.getCause()!=EntityDamageEvent.DamageCause.ENTITY_ATTACK || event.getFinalDamage()<=0) return;
         if(type==WeaponType.ZEUS && plugin.getConfig().getBoolean("weapons.zeus.enabled",true) && random.nextInt(100)<plugin.getConfig().getInt("zeus.lightning-chance-percent",20)
                 && (player.hasPermission("skiesweapons.cooldown.bypass")||cooldowns.reserve(player.getUniqueId(),type.id()))) {
-            if(!player.hasPermission("skiesweapons.cooldown.bypass"))zeusReservations.put(event,player.getUniqueId());
+            zeusReservations.put(event,player.getUniqueId());
             event.setDamage(event.getDamage()+config("zeus.bonus-damage",6));
             CombatContext.mark(event, new CombatContext.Source(player.getUniqueId(), type));
         }
@@ -188,7 +189,8 @@ public final class WeaponListener implements Listener {
         UUID id=zeusReservations.remove(event);
         if(id==null)return;
         boolean success=!event.isCancelled()&&event.getFinalDamage()>0;
-        cooldowns.finish(id,WeaponType.ZEUS.id(),items.cooldown(WeaponType.ZEUS),success);
+        if(event.getDamager() instanceof Player player && player.hasPermission("skiesweapons.cooldown.bypass")){if(success)plugin.progression().activation(id,WeaponType.ZEUS.id());}
+        else cooldowns.finish(id,WeaponType.ZEUS.id(),items.cooldown(WeaponType.ZEUS),success);
         if(success)animations.zeusStrike(event.getEntity().getLocation());
     }
 
@@ -196,7 +198,7 @@ public final class WeaponListener implements Listener {
     public void poisonHit(EntityDamageByEntityEvent event) {
         if (secondary.get()!=null || !(event.getDamager() instanceof Player player) || !(event.getEntity() instanceof LivingEntity target)
             || event.getFinalDamage()<=0 || event.getCause()!=EntityDamageEvent.DamageCause.ENTITY_ATTACK
-            ||activeWeapon(player)!=WeaponType.POISON || !plugin.getConfig().getBoolean("weapons.poison.enabled",true) || !eligible(player,target,10,WeaponType.POISON))return;
+            ||!player.hasPermission("customweapons.use")||activeWeapon(player)!=WeaponType.POISON || !plugin.getConfig().getBoolean("weapons.poison.enabled",true) || !eligible(player,target,10,WeaponType.POISON))return;
         Long expiry=poison.remove(player.getUniqueId());
         if(expiry!=null&&expiry>System.currentTimeMillis()){
             target.addPotionEffect(new PotionEffect(PotionEffectType.POISON,(int)config("poison.duration-ticks",100),(int)config("poison.amplifier",0)));
@@ -215,7 +217,7 @@ public final class WeaponListener implements Listener {
             return new Shield(v.end,v.remaining-absorb);
         });
     }
-    @EventHandler public void cleanup(PlayerQuitEvent e){wardenShotTick.remove(e.getPlayer().getUniqueId());shields.remove(e.getPlayer().getUniqueId());poison.remove(e.getPlayer().getUniqueId());dashing.remove(e.getPlayer().getUniqueId());}
+    @EventHandler public void cleanup(PlayerQuitEvent e){wardenShotTick.remove(e.getPlayer().getUniqueId());shields.remove(e.getPlayer().getUniqueId());poison.remove(e.getPlayer().getUniqueId());dashing.remove(e.getPlayer().getUniqueId());feedbackAt.remove(e.getPlayer().getUniqueId());}
     @EventHandler public void death(PlayerDeathEvent e){shields.remove(e.getEntity().getUniqueId());poison.remove(e.getEntity().getUniqueId());dashing.remove(e.getEntity().getUniqueId()); if(plugin.getConfig().getBoolean("cooldown-reset-on-death",false))cooldowns.reset(e.getEntity().getUniqueId(),null);}
 
     @EventHandler
@@ -234,12 +236,16 @@ public final class WeaponListener implements Listener {
             plugin.getLogger().info("Interaction " + player.getName() + " " + action + " sneaking=" + player.isSneaking()
                     + " weapon=" + items.typeOf(event.getItem()) + " permitted=" + player.hasPermission("customweapons.use")
                     + " bypass=" + player.hasPermission("skiesweapons.cooldown.bypass"));
-        if (!player.isSneaking() || !player.hasPermission("customweapons.use")) return;
-        if(action==Action.RIGHT_CLICK_BLOCK && event.useItemInHand()==org.bukkit.event.Event.Result.DENY
-                && event.useInteractedBlock()==org.bukkit.event.Event.Result.DENY)return;
-
+        if (!player.isSneaking() && !player.getCurrentInput().isSneak()) return;
         WeaponType weapon = items.typeOf(event.getItem()).orElse(null);
-        if (weapon == null || !abilityAllowed(player,player.getLocation(),weapon)) return;
+        if(weapon==null)return;
+        if(weapon==WeaponType.ZEUS||weapon==WeaponType.WARDEN||weapon==WeaponType.ICEBOW||weapon==WeaponType.EXPLOSIVEBOW)return;
+        if(!player.hasPermission("customweapons.use")) {feedback(player,"no-permission","You do not have permission to use this weapon.");return;}
+        // Right-click-air is pre-cancelled by vanilla for swords; deliberately do not require !isCancelled.
+        // A double DENY on a block may be an explicit region/plugin veto and must remain respected.
+        if(action==Action.RIGHT_CLICK_BLOCK && event.useItemInHand()==org.bukkit.event.Event.Result.DENY
+                && event.useInteractedBlock()==org.bukkit.event.Event.Result.DENY){feedback(player,"ability-blocked","This ability is blocked here. Try right-clicking air outside protected regions.");return;}
+        if (!abilityAllowed(player,player.getLocation(),weapon)) {feedback(player,"ability-blocked","This ability is disabled or blocked in this area.");return;}
 
         switch (weapon) {
             case FLAME -> flame(player);
@@ -504,16 +510,23 @@ public final class WeaponListener implements Listener {
         if(plugin.getConfig().getBoolean("sounds.enabled",true))player.playSound(player.getLocation(),sound,1,1);
         if(plugin.getConfig().getBoolean("animations.enabled",true))player.getWorld().spawnParticle(particle,player.getLocation().add(0,1,0),14,.4,.4,.4,0);
     }
+    private void feedback(Player player,String key,String fallback){
+        long now=System.currentTimeMillis();
+        Long previous=feedbackAt.get(player.getUniqueId());
+        if(previous!=null&&now-previous<1500)return;
+        feedbackAt.put(player.getUniqueId(),now);
+        player.sendMessage(Text.message(plugin,"messages."+key,"%prefix%<red>"+fallback));
+    }
     private void move(Player player,WeaponType type){
         Location start=player.getLocation(); Vector direction=Directions.horizontal(start.getYaw());
         double range=Math.max(0,Math.min(16,config(type.id()+".distance",type==WeaponType.DASH?5:6)));
         Location last=null;
         for(double d=.25;d<=range;d+=.25){
             Location next=start.clone().add(direction.clone().multiply(d));
-            if(!isSafeStand(next)||!abilityAllowed(player,next,type))break;
+            if(!abilityAllowed(player,next,type)|| (type==WeaponType.DASH ? !safePath(start,next,false) : !isSafeStand(next)||!safePath(start,next,false)))break;
             last=next;
         }
-        if(last==null||last.distanceSquared(start)<1)return;
+        if(last==null||last.distanceSquared(start)<1){feedback(player,"no-safe-path","No clear path for this ability.");return;}
         UUID id=player.getUniqueId();
         boolean bypass=player.hasPermission("skiesweapons.cooldown.bypass");
         if(!bypass&&!cooldowns.reserve(id,type.id()))return;

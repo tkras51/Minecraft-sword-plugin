@@ -27,3 +27,8 @@
 - Shared menus.yml purple palette applies to all inventories; explicit non-default shop filler/title overrides are preserved. Shop price, currency, IDs and progression data are not reset. GUI layouts use vanilla materials only.
 - No SkiesCore soft dependency: integration remains through the public API. Configurable target and world filters default to existing safe behaviour; distinct Folia regions still fail closed.
 - Discovery is recorded as observed inventory possession, purchases or activations; it is not an ownership entitlement. Cosmetic selection is stored on the item itself.
+
+## 5.0.2 — HUD and activation
+- The vanilla action bar is the above-hotbar display; legacy auto never switches to boss bars, regardless of inventory count. Explicit bossbar preference remains supported. Vanilla clients have one action-bar line, so narrow displays can clip long configurations. Do not claim screenshot aesthetics or compatibility with plugins continuously writing competing action bars.
+- Accept current crouch input as well as the Bukkit sneaking state; continue respecting explicit double-DENY block interactions and protection checks. Denials are throttled in chat rather than overwriting the cooldown HUD.
+- Dash validates clear travel rather than requiring solid ground at each sample; teleport still requires a safe landing and clear path. Do not weaken protection to make abilities activate.

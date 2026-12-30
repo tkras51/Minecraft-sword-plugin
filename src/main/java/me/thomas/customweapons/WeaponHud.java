@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Persistent inventory-wide HUD, with optional boss bars when action bars conflict or overflow. */
+/** Persistent inventory-wide HUD, with optional explicitly selected boss bars. */
 public final class WeaponHud implements Listener {
     private final CustomWeapons plugin;
     private final WeaponItems items;
@@ -66,7 +66,7 @@ public final class WeaponHud implements Listener {
         if(states.putIfAbsent(id,state)!=null)return;
         ScheduledTask task=player.getScheduler().runAtFixedRate(plugin,t -> {
             if(states.get(id)==state)tick(player,state);
-        }, () -> states.remove(id,state),1,5);
+        }, () -> states.remove(id,state),1,1);
         state.task=task;
         if(task==null)states.remove(id,state);
         else if(states.get(id)!=state)task.cancel();
@@ -93,7 +93,7 @@ public final class WeaponHud implements Listener {
     private void tick(Player player,State state) {
         var c=config;
         String mode=preference(player);
-        if(mode.equals("default"))mode=c.getString("display.mode","auto").toLowerCase(Locale.ROOT);
+        if(mode.equals("default"))mode=c.getString("display.mode","actionbar").toLowerCase(Locale.ROOT);
         if(!c.getBoolean("enabled",true)||mode.equals("off")||suppressed.contains(player.getUniqueId())) {
             clear(player,state);state.nextScan=0;state.nextRender=0;return;
         }
@@ -109,12 +109,12 @@ public final class WeaponHud implements Listener {
             state.weapons=HudFormatting.inventoryOrder(unique,c.getString("display.ordering","inventory").equalsIgnoreCase("fixed"),Comparator.naturalOrder());
             plugin.progression().remember(player);
             state.weapons.forEach(type->plugin.progression().discover(player.getUniqueId(),type.id()));
-            state.nextScan=Math.max(5,Math.min(20,c.getInt("inventory-reconciliation-ticks",5)));
+            state.nextScan=Math.max(1,Math.min(20,c.getInt("inventory-reconciliation-ticks",5)));
         }
-        state.nextScan-=5;
+        state.nextScan--;
         if(state.weapons.isEmpty()) {clear(player,state);state.previousReady.clear();state.nextRender=0;return;}
-        if (state.nextRender>0) {state.nextRender-=5;return;}
-        state.nextRender=Math.max(5,Math.min(20,c.getInt("refresh-interval-ticks",5)))-5;
+        if (state.nextRender>0) {state.nextRender--;return;}
+        state.nextRender=Math.max(1,Math.min(20,c.getInt("refresh-interval-ticks",2)))-1;
         List<String> segments=new ArrayList<>(state.weapons.size());
         for(WeaponType type:state.weapons) {
             long ms=cooldowns.remaining(player.getUniqueId(),type.id());
@@ -135,8 +135,8 @@ public final class WeaponHud implements Listener {
         String separator=c.getString("format.separator"," <dark_gray>|</dark_gray> ");
         String compact=c.getString("format.compact-separator","<dark_gray>|</dark_gray>");
         int max=Math.max(1,Math.min(5,c.getInt("display.weapons-per-line",4)));
-        // All weapon timers stay visible; auto falls back to stacked boss bars for wide inventories.
-        boolean boss=mode.equals("bossbar")||mode.equals("auto")&&segments.size()>max;
+        // Auto is a legacy alias for the above-hotbar action bar. Never move it to the top automatically.
+        boolean boss=HudFormatting.usesBossBar(mode);
         if(boss){
             if(state.actionVisible){player.sendActionBar(Component.empty());state.actionVisible=false;}
             List<List<String>> groups=HudFormatting.groups(segments,max);

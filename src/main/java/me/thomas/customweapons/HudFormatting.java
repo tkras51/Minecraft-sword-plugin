@@ -26,7 +26,8 @@ final class HudFormatting {
         for(int i=0;i<entries.size();i+=size)groups.add(List.copyOf(entries.subList(i,Math.min(i+size,entries.size()))));
         return List.copyOf(groups);
     }
+    static boolean usesBossBar(String mode){return "bossbar".equalsIgnoreCase(mode);}
     static String join(List<String> entries,String separator,String compactSeparator){
-        return String.join(entries.size()>8?compactSeparator:separator,entries);
+        return String.join(entries.size()>4?compactSeparator:separator,entries);
     }
 }

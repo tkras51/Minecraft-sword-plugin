@@ -21,6 +21,11 @@ class HudFormattingTest {
         assertEquals(weapons,groups.stream().flatMap(Collection::stream).toList());
         assertEquals(13,new HashSet<>(weapons.stream().map(HudFormatting::label).toList()).size());
     }
+    @Test void autoNeverMovesHudToBossBar(){
+        assertFalse(HudFormatting.usesBossBar("auto"));
+        assertFalse(HudFormatting.usesBossBar("actionbar"));
+        assertTrue(HudFormatting.usesBossBar("bossbar"));
+    }
     @Test void compactModeRetainsAllThirteenSegments(){
         List<String> states=Collections.nCopies(13,"READY");
         assertEquals(13,HudFormatting.join(states," | ","|").split("\\|").length);

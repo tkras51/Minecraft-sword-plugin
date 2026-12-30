@@ -24,3 +24,9 @@
 - Cached SQLite progression and cosmetic ownership, preliminary Java service API.
 - Four automated cooldown regression tests.
 - Not a finished release; see PROGRESS.md and TESTING.md.
+
+## 5.0.2
+- Keep cooldown HUD above hotbar in actionbar/legacy auto mode at every inventory size; boss bars opt-in.
+- Accept current sneak input when activating custom weapons; provide throttled explanations for protection, permission and obstructed movement.
+- Dash can travel through clear air; teleport keeps safe-landing and clear-path checks.
+- Fix Zeus bypass activation accounting and poison permission recheck.

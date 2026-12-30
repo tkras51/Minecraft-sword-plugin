@@ -1,10 +1,9 @@
 enabled: true
-refresh-interval-ticks: 5
+refresh-interval-ticks: 2
 inventory-reconciliation-ticks: 5
 display:
-  # auto: action bar for up to four weapons; stacked boss bars above that.
-  # actionbar or bossbar forces one display method.
-  mode: auto
+  # actionbar (and legacy auto): always above hotbar; bossbar is opt-in.
+  mode: actionbar
   weapons-per-line: 4
   ordering: inventory
   include-hotbar: true

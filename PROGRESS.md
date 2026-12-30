@@ -53,3 +53,7 @@
 - [ ] Full combat, real cross-region combat, third-party protection, anti-cheat, Vault and hard-crash tests; screenshot review.
 - [x] Paper 1.21.4 full 5.0.1 UI smoke passed, including sky-dash, three simultaneous cooldowns, display switching, all purple menus, item-currency purchase and HUD removal.
 - [x] Folia 1.21.4 full 5.0.1 UI smoke passed, including vertical Dash, three timers, mode switching, all six purple menus, confirmed purchase and HUD removal. Single-player only.
+
+## 5.0.2
+- Implemented actionbar-only automatic HUD, crouch input handling, movement validation and blocked-ability feedback.
+- Added regression coverage for HUD mode and expanded bot air-click ability checks. Runtime results to be recorded in TESTING.md.
