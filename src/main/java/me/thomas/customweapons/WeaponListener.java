@@ -332,7 +332,7 @@ public final class WeaponListener implements Listener {
         } else animations.frostBurst(impact, radius);
 
         // Block edits belong to the impact's region, not necessarily the arrow's thread.
-        // Frost is visual-only until crash-safe and protection-aware block restoration is available.
+        if(!explosive)plugin.temporaryIce().freeze(player,impact);
 
         for (Entity entity : world.getNearbyEntities(impact, radius, radius, radius)) {
 
@@ -440,7 +440,7 @@ public final class WeaponListener implements Listener {
     private double num(Map<?,?> region,String key){return ((Number)region.get(key)).doubleValue();}
     private boolean eligible(Player actor,LivingEntity target,double radius){
         if(target.equals(actor)||!Threads.owned(target)||!Threads.owned(actor)||!allowed(actor.getLocation())||!allowed(target.getLocation())||!actor.getWorld().equals(target.getWorld()))return false;
-        if(target instanceof Player other && (!actor.canSee(other)||other.getGameMode()==GameMode.CREATIVE||other.getGameMode()==GameMode.SPECTATOR))return false;
+        if(target instanceof Player other && (!plugin.protection().worldGuard(actor,actor.getLocation(),"PVP")||!plugin.protection().worldGuard(actor,target.getLocation(),"PVP")||!actor.canSee(other)||other.getGameMode()==GameMode.CREATIVE||other.getGameMode()==GameMode.SPECTATOR))return false;
         if(target instanceof ArmorStand||target instanceof Villager||target instanceof Tameable pet&&pet.isTamed())return false;
         return actor.getLocation().distanceSquared(target.getLocation())<=radius*radius&&actor.hasLineOfSight(target);
     }
@@ -464,7 +464,7 @@ public final class WeaponListener implements Listener {
         if(event.getCombuster().getPersistentDataContainer().has(noBlockDamageKey,PersistentDataType.BYTE))event.setCancelled(true);
     }
     private boolean damageAllowed(LivingEntity target,Player actor,double amount, WeaponType weapon){
-        if(amount<=0||!Threads.owned(actor)||!Threads.owned(target)||!allowed(target.getLocation())||!allowed(actor.getLocation()))return false;
+        if(amount<=0||!Threads.owned(actor)||!Threads.owned(target)||!allowed(target.getLocation())||!allowed(actor.getLocation())||target instanceof Player && (!plugin.protection().worldGuard(actor,actor.getLocation(),"PVP")||!plugin.protection().worldGuard(actor,target.getLocation(),"PVP")))return false;
         if(secondary.get()!=null)return false;
         DamageAttempt attempt=new DamageAttempt(target);
         secondary.set(attempt);

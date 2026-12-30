@@ -163,6 +163,11 @@ icebow:
   radius: 2.0
   damage: 6.0
   freeze-ticks: 200
+  # Opt-in until protection and crash recovery are verified on your server.
+  temporary-ice:
+    enabled: false
+    radius: 1
+    seconds: 10
 
 dash:
   distance: 5

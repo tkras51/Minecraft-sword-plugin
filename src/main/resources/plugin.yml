@@ -6,7 +6,7 @@ folia-supported: true
 author: Thomas
 description: Thirteen custom weapons with animated abilities, MiniMessage names and a configurable shop GUI. Runs on Paper and Folia.
 website: https://github.com/tkras51/Minecraft-sword-plugin
-softdepend: [Vault]
+softdepend: [Vault, WorldGuard]
 commands:
   skiesweapons:
     description: Weapons, shop and admin tools
