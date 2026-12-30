@@ -25,3 +25,13 @@ Four JUnit tests passed on the intermediate build: independent canonical timers 
 - Paper/Folia 26.3 and Folia 26.1.2: UNVERIFIED. Folia 26.1.2 build 8 downloaded and checksum checked but not booted. Protection plugins and Vault were not installed in runtime tests.
 - Final JAR SHA-256: 07d094893a1ecaf2d499ade697bbd9551c1705a6b1de19597a2fa2b3958fce.
 - Paper follow-up: direct player-input packet, equipped-slot logging and floor interaction still produced four READY segments but no countdowns. The two-cooldown assertion remains FAILED. In-game manual and event-level diagnosis required before release.
+
+## 5.0.0 executed results (2026-12-30)
+- Java 21 / Maven clean package succeeded. 12 tests, 0 failures, 0 errors, 0 skipped. New tests cover nested/thread-isolated ability source context, cleanup after exceptions, mastery threshold, XP saturation and reward window boundaries.
+- Paper 1.21.4 build 232: final 5.0.0 JAR booted with PlaceholderAPI 2.11.6 installed. Smoke PASS (exit 0): four unique READY segments, Speed and Shield both activated and counted down concurrently, six menus opened (collection, mastery, stats, leaderboard, cosmetics, shop), and admin awarded 100 Speed XP. PlaceholderAPI registered skiesweapons and returned 100 for the Speed XP placeholder.
+- Folia 1.21.4 build 6: final JAR booted without optional integrations. Same smoke PASS (exit 0), including two countdowns, all six menus and XP grant. This is a single-player, single-region smoke, NOT a cross-region combat test.
+- Shutdown SQLite check: Paper speed activations 2 / XP 100, shield activations 2; Folia speed activations 1 / XP 100, shield activations 1. Counts reflect prior Paper diagnostic run. This proves persistence to disk after graceful shutdown, not crash durability or complete kill/assist accounting.
+- Test servers ran isolated offline loopback. External Mojang and PlaceholderAPI cloud requests failed DNS; the local plugin and expansion continued. No protection plugin or Vault economy provider was installed.
+- 5.0 JAR SHA-256: 1be67ad83d62e815ae52089fac0a6cf2fa43e033ec323a21278afd58bb3ced1d.
+- UNVERIFIED: actual WorldGuard/anti-cheat integration, complete cross-region combat, frost restoration during abrupt process death, kill/assist attribution, reward events, cosmetic selection, shop purchase transaction/pagination clicks, resource pack visuals, Folia 26.x and Paper 26.x.
+- Manual: verify every combat ability against hostile and protected targets, kill/assist stats with weapon swaps, repeat-victim XP across restart, mastery rewards/events, shop navigation/confirmation and denied purchases, ice journal after crash, Frostbound model preview/application/removal. Send screenshots of the six inventories and action bar before approving visuals.

@@ -39,3 +39,6 @@
 - [x] Java 21 clean package, 12 tests passed (including new attribution context and mastery rule regression tests).
 - [ ] Full live kill/assist, all combinations, genuine cross-region Folia combat, crash-safe ice, protection/Vault/anti-cheat verification.
 - [ ] Full ownership ledger, persistent cosmetic selection, matching Frostbound pack, full SkiesCore consumer, permission expansion, screenshot review and production release.
+- [x] Final 5.0.0 JAR: Paper 1.21.4-232 and Folia 1.21.4-6 smoke both PASS (Speed + Shield concurrent cooldowns, all six inventory opens, admin XP command).
+- [x] PlaceholderAPI 2.11.6 registered on Paper and returned 100 Speed XP; both databases contained XP and activation rows after shutdown.
+- [ ] GUI clicks and looks, actual reward dispatch, full stats persistence, and all remaining integrations still require validation.
