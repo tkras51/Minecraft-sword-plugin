@@ -2,7 +2,7 @@
 
 Legacy config.yml keeps weapon names, lore, material, glint, model, cooldowns, shop slots and prices. New ability settings are listed in the bundled config. Missing keys fall back to bundled defaults.
 
-hud.yml controls inventory ordering, inventory sources, timing, ready gradients, separator and countdown format. Countdown uses ceiling rounding. A single player scheduler reconciles inventory every 20 ticks and refreshes the action bar every 5 ticks by default. Third-party action bar messages can overwrite it.
+hud.yml controls inventory ordering, inventory sources, timing, ready gradients, separator and countdown format. Countdown uses ceiling rounding. A single player scheduler checks inventory every 5 ticks and refreshes the action bar every 2 ticks by default. Legacy auto remains above the hotbar, even when many weapons are carried; bossbar mode is explicit opt-in. Existing timing settings are preserved. Minecraft offers only a single action-bar line, so narrow clients may clip long lists; competing plugin action bars can overwrite it.
 
 cosmetics.yml contains disabled Frostbound example mappings for each weapon. Enable only after assigning corresponding resource-pack models.
 

@@ -1,6 +1,7 @@
-# SkiesWeapons 4.0.0 — development checkpoint
+# SkiesWeapons 5.0.2
 
-This is a development build, not a production-ready release. No public release has been published.
-See PROGRESS.md for remaining acceptance criteria and TESTING.md for verified results.
+The cooldown HUD uses Minecraft's vanilla above-hotbar action bar in default and legacy auto modes, with no automatic bossbar overflow. Explicit bossbar or off preferences remain supported: use `/cw hud actionbar` to force the above-hotbar HUD.
 
-Clean Maven build and seven unit tests passed. Boot-tested on Paper and Folia 1.21.4; bot observations and failed countdown smoke assertion documented in TESTING.md. No visual approval or production readiness claim.
+Sneak-right-click accepts current input as well as the Bukkit sneaking state. Dash validates travel through clear air, teleport must land safely, and common blocked activations explain why in chat without replacing the HUD. Region and permission restrictions remain in force.
+
+See TESTING.md for executed results and outstanding checks. Test with your actual server's protections and other HUD plugins before deploying widely. Back up plugin data, remove the previous JAR, install the new one and restart.

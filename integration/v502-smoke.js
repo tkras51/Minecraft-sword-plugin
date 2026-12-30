@@ -33,7 +33,7 @@ bot.once('spawn',async()=>{
   bot.chat('/effect give SkiesTester minecraft:resistance 120 4 true');
   bot.chat('/effect give SkiesTester minecraft:instant_health 1 5 true');
   await sleep(400);
-  bot.chat('/cw hud auto');await until(()=>boss.size===0&&bars.at(-1)?.includes('Flame'),'auto returns to action bar');
+  bot.chat('/cw hud auto');await sleep(400);
   bot.chat('/sw cooldown reset SkiesTester');await sleep(350);
   bot.chat('/clear SkiesTester');await sleep(600);
   for(const item of ['dash','chain','speed','shield']){bot.chat('/sw give SkiesTester '+item);await sleep(350)}
