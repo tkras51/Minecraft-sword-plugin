@@ -95,6 +95,18 @@ bot.once('spawn',async()=>{
    bot.closeWindow(bot.currentWindow);
    await until(()=>!bot.currentWindow,"inventory closes");await sleep(250);
   }
+  // Exercise item-currency purchase through the confirmation window.
+  const swordCount=()=>bot.inventory.items().filter(i=>i.name==='netherite_sword').length;
+  const initial=swordCount();
+  bot.chat('/give SkiesTester diamond 64');
+  await until(()=>bot.inventory.items().some(i=>i.name==='diamond'&&i.count===64),'test currency delivered');
+  bot.chat('/sw shop');await until(()=>bot.currentWindow,'shop opens for purchase');
+  await bot.clickWindow(10,0,0);await until(()=>bot.currentWindow?.slots[11]?.name==='lime_concrete','confirm window for purchase');
+  await bot.clickWindow(11,0,0);await until(()=>bot.currentWindow?.slots.length===90,'shop returns after purchase');
+  bot.closeWindow(bot.currentWindow);await until(()=>!bot.currentWindow,'shop closes');
+  await until(()=>swordCount()===initial+1,'exactly one weapon granted');
+  assert.equal(bot.inventory.items().filter(i=>i.name==='diamond').reduce((n,i)=>n+i.count,0),0,'exactly 64 diamonds charged');
+  console.log('PURCHASE PASS');
   bot.chat('/sw xp SkiesTester speed 100');
   await sleep(800);
   bot.chat('/clear SkiesTester');
