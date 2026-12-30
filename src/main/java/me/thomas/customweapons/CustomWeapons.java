@@ -20,6 +20,7 @@ public final class CustomWeapons extends JavaPlugin {
     private WeaponHud hud;
     private Progression progression;
     private Cosmetics cosmetics;
+    private ProgressionGui progressionGui;
 
     @Override
     public void onLoad() {
@@ -53,6 +54,8 @@ public final class CustomWeapons extends JavaPlugin {
         cooldowns.activationObserver(progression::activation);
         getServer().getPluginManager().registerEvents(progression,this);
         cosmetics=new Cosmetics(this);
+        progressionGui=new ProgressionGui(this);
+        getServer().getPluginManager().registerEvents(progressionGui,this);
         Bukkit.getServicesManager().register(SkiesWeaponsApi.class,new SkiesWeaponsApi(this),this,org.bukkit.plugin.ServicePriority.Normal);
         hud = new WeaponHud(this, items, cooldowns);
         getServer().getPluginManager().registerEvents(hud, this);
@@ -97,6 +100,7 @@ public final class CustomWeapons extends JavaPlugin {
 
     @Override public void onDisable() { if (cooldowns != null) cooldowns.close(); if(progression!=null)progression.close(); }
     public Cooldowns cooldowns() { return cooldowns; }
+    ProgressionGui progressionGui(){return progressionGui;}
     public Cosmetics cosmetics(){return cosmetics;}
     public Progression progression(){return progression;}
     public WeaponHud hud() { return hud; }

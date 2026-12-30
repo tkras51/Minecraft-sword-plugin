@@ -51,7 +51,7 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
 
             case "cosmetics" -> {
                 if(!(sender instanceof Player player))return true;
-                for(String id:plugin.cosmetics().ids())sender.sendMessage(Text.parse("<aqua>"+id+" <gray>"+(plugin.progression().owns(player.getUniqueId(),id)?"Owned":"Locked")));
+                plugin.progressionGui().open(player,"cosmetics",null);
                 return true;
             }
             case "cosmetic" -> {
@@ -87,12 +87,8 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
             case "stats", "mastery", "collection", "leaderboard" -> {
                 if(!(sender instanceof Player player)){sender.sendMessage(Text.parse("<red>Player only."));return true;}
                 WeaponType filter=args.length>1?WeaponType.byId(args[1]):null;
-                for(WeaponType type:WeaponType.values()){
-                    if(filter!=null&&type!=filter)continue;
-                    var stats=plugin.progression().stats(player.getUniqueId(),type.id());
-                    sender.sendMessage(Text.parse(items.rawName(type)+" <gray>• <white>Level "+plugin.progression().level(player.getUniqueId(),type.id())+" <gray>| <aqua>"+stats.xp()+" XP <gray>| <green>"+stats.kills()+" kills <gray>| "+stats.assists()+" assists"));
-                    if(args[0].equalsIgnoreCase("leaderboard"))for(var row:plugin.progression().leaderboard(type.id()))sender.sendMessage(Text.parse("<gray>"+row.getKey().player()+" <white>"+row.getValue().kills()));
-                }
+                if(args.length>1&&filter==null){sender.sendMessage(Text.parse("<red>Unknown weapon."));return true;}
+                plugin.progressionGui().open(player,args[0],filter);
                 return true;
             }
             case "reload" -> {

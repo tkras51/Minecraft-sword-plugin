@@ -15,6 +15,18 @@ public final class Cosmetics {
     Cosmetics(CustomWeapons plugin){this.plugin=plugin;skin=new NamespacedKey(plugin,"cosmetic");baseModel=new NamespacedKey(plugin,"original_model");reload();}
     void reload(){File file=new File(plugin.getDataFolder(),"cosmetics.yml");if(!file.exists())plugin.saveResource("cosmetics.yml",false);config=YamlConfiguration.loadConfiguration(file);}
     public Set<String> ids(){var section=config.getConfigurationSection("cosmetics");return section==null?Set.of():Set.copyOf(section.getKeys(false));}
+    boolean enabled(String id){return config.getBoolean("cosmetics."+id+".enabled",false);}
+    ItemStack preview(String id){
+        WeaponType type=config.getStringList("cosmetics."+id+".weapons").stream().map(WeaponType::byId).filter(Objects::nonNull).findFirst().orElse(null);
+        ItemStack item=type==null?new ItemStack(org.bukkit.Material.AMETHYST_SHARD):plugin.items().create(type);
+        // Preview is not a usable weapon: strip all PDC from its cloned metadata.
+        var meta=item.getItemMeta();var data=meta.getPersistentDataContainer();
+        for(var key:data.getKeys())data.remove(key);
+        meta.displayName(Text.item(config.getString("cosmetics."+id+".display-name",id)));
+        int model=config.getInt("cosmetics."+id+".custom-model-data",0);
+        if(enabled(id)&&model>0)meta.setCustomModelData(model);
+        item.setItemMeta(meta);return item;
+    }
     public boolean apply(Player player,String id){
         if(!ids().contains(id)||!config.getBoolean("cosmetics."+id+".enabled",false)||!plugin.progression().owns(player.getUniqueId(),id))return false;
         ItemStack item=player.getInventory().getItemInMainHand();WeaponType type=plugin.items().typeOf(item).orElse(null);
