@@ -49,6 +49,14 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
 
+            case "hud" -> {
+                if(!(sender instanceof Player player)){sender.sendMessage(Text.parse("<red>Player only."));return true;}
+                String mode=args.length>1?args[1].toLowerCase(Locale.ROOT):"status";
+                if(mode.equals("on"))mode="auto";
+                if(mode.equals("status")){player.sendMessage(Text.parse("<light_purple>Cooldown HUD: <white>"+plugin.hud().preference(player)+(plugin.hud().globallyEnabled()?"":" <red>(disabled in hud.yml)")));return true;}
+                if(!plugin.hud().setMode(player,mode)){player.sendMessage(Component.text("/cw hud <auto|actionbar|bossbar|off|default|status>"));return true;}
+                player.sendMessage(Text.parse("<light_purple>Cooldown HUD: <white>"+mode+(plugin.hud().globallyEnabled()?"":" <red>(disabled in hud.yml)")));return true;
+            }
             case "cosmetics" -> {
                 if(!(sender instanceof Player player))return true;
                 plugin.progressionGui().open(player,"cosmetics",null);
@@ -271,7 +279,7 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
                 if (type.id().startsWith(prefix)) suggestions.add(type.id());
             }
 
-            for (String sub : List.of("list", "shop", "reload", "setprice", "stats", "mastery", "collection", "leaderboard", "give", "cooldown", "cosmetics", "cosmetic", "xp")) {
+            for (String sub : List.of("list", "shop", "reload", "setprice", "stats", "mastery", "collection", "leaderboard", "give", "cooldown", "cosmetics", "cosmetic", "xp", "hud")) {
                 if (sub.startsWith(prefix)) suggestions.add(sub);
             }
 
@@ -282,6 +290,7 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
 
             String prefix = args[1].toLowerCase(Locale.ROOT);
 
+            if(args[0].equalsIgnoreCase("hud"))return List.of("auto","actionbar","bossbar","off","default","status").stream().filter(x->x.startsWith(prefix)).toList();
             if (args[0].equalsIgnoreCase("setprice")) {
                 for (WeaponType type : WeaponType.values()) {
                     if (type.id().startsWith(prefix)) suggestions.add(type.id());

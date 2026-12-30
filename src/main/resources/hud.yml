@@ -1,12 +1,17 @@
 enabled: true
 refresh-interval-ticks: 5
-inventory-reconciliation-ticks: 20
+inventory-reconciliation-ticks: 5
 display:
+  # auto: action bar for up to four weapons; stacked boss bars above that.
+  # actionbar or bossbar forces one display method.
+  mode: auto
+  weapons-per-line: 4
   ordering: inventory
   include-hotbar: true
   include-main-inventory: true
   include-offhand: true
 format:
+  segment: "<gray>%label%</gray> %status%"
   cooldown-text: "<red><bold>%seconds%s</bold></red>"
   separator: " <dark_gray>|</dark_gray> "
   decimal-places: 0
