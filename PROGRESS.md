@@ -51,3 +51,4 @@
 - [x] Persisted discovered weapons and player names, streak reset, assist eligibility and master level-up notification.
 - [x] Java 21 Maven clean package passed 13 unit tests; follow-up grouped HUD test gives 14 passing tests.
 - [ ] Full combat, real cross-region combat, third-party protection, anti-cheat, Vault and hard-crash tests; screenshot review.
+- [x] Paper 1.21.4 full 5.0.1 UI smoke passed, including sky-dash, three simultaneous cooldowns, display switching, all purple menus, item-currency purchase and HUD removal.

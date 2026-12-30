@@ -44,3 +44,4 @@ Four JUnit tests passed on the intermediate build: independent canonical timers 
 - Both databases contained persisted discovered weapon IDs and cached player name after shutdown.
 - Final JAR SHA-256: 01ee131e5a05d876b4b50146b2e8bd915b3aa557a3db1190e5e2d71e7046ce67.
 - Full cross-region combat, all ability combinations, real WorldGuard/anti-cheat/Vault runtime integration, crash-safe frost, complete kill/assist attribution and newer server compatibility remain UNVERIFIED. No rendered in-game screenshot review has been performed.
+- Paper 1.21.4-232 final recheck (same SHA above, isolated resistance effect for non-combat UI suite): SMOKE PASS, three simultaneous cooldowns, straight-up air-right-click Dash and horizontal displacement, auto and forced HUD modes, all six purple inventories and confirmation frame, Back, actual 64-diamond Flame Sword purchase (one additional sword, exactly 64 diamonds consumed), XP grant and removal of HUD when inventory cleared.
