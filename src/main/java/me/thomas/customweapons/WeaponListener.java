@@ -224,9 +224,13 @@ public final class WeaponListener implements Listener {
 
         Player player = event.getPlayer();
 
+        if (plugin.getConfig().getBoolean("debug.interactions", false))
+            plugin.getLogger().info("Interaction " + player.getName() + " " + action + " sneaking=" + player.isSneaking()
+                    + " weapon=" + items.typeOf(event.getItem()) + " permitted=" + player.hasPermission("customweapons.use")
+                    + " bypass=" + player.hasPermission("skiesweapons.cooldown.bypass"));
         if (!player.isSneaking() || !player.hasPermission("customweapons.use")) return;
 
-        WeaponType weapon = activeWeapon(player);
+        WeaponType weapon = items.typeOf(event.getItem()).orElse(null);
         if (weapon == null || !allowed(player.getLocation()) || !plugin.getConfig().getBoolean("weapons."+weapon.id()+".enabled",true)) return;
 
         switch (weapon) {

@@ -11,3 +11,7 @@
 - Cooldown snapshots use atomic replacement as an intermediate persistence implementation. Until migration to SQLite, shutdown flush is tested but abrupt process failure can lose the most recent snapshot.
 - Cosmetic examples are disabled until models are supplied by the server resource pack.
 - Cooldowns now use a dedicated SQLite database with asynchronous transactional snapshots and migration of intermediate properties data. Abrupt process failure may still lose the unsaved interval.
+
+## 5.0 development
+- Continue on a dedicated branch from the 4.0 checkpoint; keep the SkiesWeapons plugin identity, canonical IDs, and database schemas backward compatible.
+- Diagnose real right-click activation before making claims about live ability combinations.
