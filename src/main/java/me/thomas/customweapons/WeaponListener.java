@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityCombustByEntityEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -43,6 +44,7 @@ public final class WeaponListener implements Listener {
     private final Cooldowns cooldowns;
     private final NamespacedKey noBlockDamageKey;
     private final NamespacedKey arrowKey;
+    private final NamespacedKey resolvedKey;
     private record Shield(long end, double remaining) {}
     private final Map<UUID, Shield> shields = new ConcurrentHashMap<>();
     private final Map<UUID, Long> poison = new ConcurrentHashMap<>();
@@ -55,6 +57,7 @@ public final class WeaponListener implements Listener {
         this.cooldowns = cooldowns;
         this.noBlockDamageKey = new NamespacedKey(plugin, "no_block_damage");
         this.arrowKey = new NamespacedKey(plugin, "ability_arrow");
+        this.resolvedKey=new NamespacedKey(plugin,"ability_resolved");
     }
 
     // ---------------------------------------------------------------- abilities
@@ -70,6 +73,7 @@ public final class WeaponListener implements Listener {
         fireball.setIsIncendiary(false);
         fireball.setYield((float) config("flame.explosion-power", 2.0));
         fireball.getPersistentDataContainer().set(noBlockDamageKey, PersistentDataType.BYTE, (byte) 1);
+        fireball.getPersistentDataContainer().set(new NamespacedKey(plugin,"fired_weapon"),PersistentDataType.STRING,"flame");
 
         animations.flameTrail(fireball);
     }
@@ -166,7 +170,7 @@ public final class WeaponListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent event) {
 
-        if (Boolean.TRUE.equals(secondary.get())) return;
+        if (secondary.get()!=null) return;
         if (!(event.getDamager() instanceof Player player)) return;
         if (!player.hasPermission("customweapons.use")) return;
         if (!allowed(player.getLocation()) || !(event.getEntity() instanceof LivingEntity victim)
@@ -260,6 +264,7 @@ public final class WeaponListener implements Listener {
 
         // getBow() is nullable, so it is passed straight to the tag lookup.
         WeaponType type=items.typeOf(event.getBow()).orElse(null);
+        if(type!=null)event.getProjectile().getPersistentDataContainer().set(new NamespacedKey(plugin,"fired_weapon"),PersistentDataType.STRING,type.id());
         if(type==null || !allowed(player.getLocation()) || !plugin.getConfig().getBoolean("weapons."+type.id()+".enabled",true)) return;
         if(type==WeaponType.ICEBOW || type==WeaponType.EXPLOSIVEBOW){
             if(!cooldowns.blocked(player,type,items.cooldown(type))) event.getProjectile().getPersistentDataContainer().set(arrowKey,PersistentDataType.STRING,type.id());
@@ -267,7 +272,7 @@ public final class WeaponListener implements Listener {
         }
         if(type!=WeaponType.WARDEN)return;
 
-        if (cooldowns.blocked(player, WeaponType.WARDEN, items.cooldown(WeaponType.WARDEN))) {
+        if (!cooldowns.start(player.getUniqueId(),WeaponType.WARDEN.id(),items.cooldown(WeaponType.WARDEN))) {
             return;
         }
 
@@ -276,11 +281,15 @@ public final class WeaponListener implements Listener {
         double damage = config("warden.damage", 8.0);
 
         animations.wardenBlast(player);
+        Location eye=player.getEyeLocation(); Vector forward=eye.getDirection().normalize();
 
         for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
 
             if (!(entity instanceof LivingEntity target) || !eligible(player,target,radius)) continue;
 
+            Vector delta=target.getEyeLocation().toVector().subtract(eye.toVector());
+            double along=delta.dot(forward);
+            if(along<0||along>radius||delta.clone().subtract(forward.clone().multiply(along)).lengthSquared()>Math.pow(config("warden.beam-width",1.5),2))continue;
             Threads.runOn(plugin, target, () -> {
                 if (!damageAllowed(target,player,damage)) return;
                 target.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, duration, 1));
@@ -295,10 +304,11 @@ public final class WeaponListener implements Listener {
         // Only arrows: holding an Ice Bow while throwing a snowball used to spawn ice too.
         if (!(event.getEntity() instanceof Arrow arrow)) return;
         if (!(arrow.getShooter() instanceof Player player)) return;
-        if (!player.hasPermission("customweapons.use")) return;
+        if (!Threads.owned(player) || !player.hasPermission("customweapons.use") || !allowed(player.getLocation())) return;
         String tag=arrow.getPersistentDataContainer().get(arrowKey,PersistentDataType.STRING);
         if(tag==null)return;
-        arrow.getPersistentDataContainer().remove(arrowKey);
+        if(arrow.getPersistentDataContainer().has(resolvedKey,PersistentDataType.BYTE))return;
+        arrow.getPersistentDataContainer().set(resolvedKey,PersistentDataType.BYTE,(byte)1);
         if(!allowed(arrow.getLocation()))return;
         boolean explosive=tag.equals("explosivebow");
         if(!explosive&&!tag.equals("icebow")) return;
@@ -319,35 +329,13 @@ public final class WeaponListener implements Listener {
 
         for (Entity entity : world.getNearbyEntities(impact, radius, radius, radius)) {
 
-            if (!(entity instanceof LivingEntity target) || !eligible(player,target,radius)) continue;
+            if (!(entity instanceof LivingEntity target) || !eligible(player,target,128) || target.getLocation().distanceSquared(impact)>radius*radius) continue;
 
             Threads.runOn(plugin, target, () -> {
                 if (!damageAllowed(target,player,damage)) return;
                 if(!explosive) target.setFreezeTicks(freeze);
                 else { Vector push=target.getLocation().toVector().subtract(impact.toVector()); if(push.lengthSquared()>.01) target.setVelocity(push.normalize().multiply(config("explosivebow.knockback",1)).setY(.35)); }
             });
-        }
-    }
-
-    /** Frosts surfaces around the impact, never floating ice in mid-air. */
-    private void freezeBlocks(Location impact, double radius) {
-
-        World world = impact.getWorld();
-        int r = (int) Math.ceil(radius);
-        int ix = impact.getBlockX();
-        int iy = impact.getBlockY();
-        int iz = impact.getBlockZ();
-
-        for (int x = ix - r; x <= ix + r; x++) {
-            for (int y = iy - r; y <= iy + r; y++) {
-                for (int z = iz - r; z <= iz + r; z++) {
-                    Block block = world.getBlockAt(x, y, z);
-                    if (block.getType() == Material.AIR
-                            && block.getRelative(BlockFace.DOWN).getType().isSolid()) {
-                        block.setType(Material.ICE);
-                    }
-                }
-            }
         }
     }
 
@@ -422,14 +410,32 @@ public final class WeaponListener implements Listener {
         if(target instanceof ArmorStand||target instanceof Villager||target instanceof Tameable pet&&pet.isTamed())return false;
         return actor.getLocation().distanceSquared(target.getLocation())<=radius*radius&&actor.hasLineOfSight(target);
     }
-    private final ThreadLocal<Boolean> secondary=new ThreadLocal<>();
+    private final ThreadLocal<DamageAttempt> secondary=new ThreadLocal<>();
+    private static final class DamageAttempt { final LivingEntity target; EntityDamageByEntityEvent event; DamageAttempt(LivingEntity target){this.target=target;} }
+    @EventHandler(priority=EventPriority.MONITOR)
+    public void captureDamage(EntityDamageByEntityEvent event){
+        DamageAttempt attempt=secondary.get(); if(attempt!=null && event.getEntity().equals(attempt.target))attempt.event=event;
+    }
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void protectedDamage(EntityDamageByEntityEvent event){
+        if(event.getDamager() instanceof Projectile projectile &&
+            (projectile.getPersistentDataContainer().has(noBlockDamageKey,PersistentDataType.BYTE)
+                || projectile.getPersistentDataContainer().has(arrowKey,PersistentDataType.STRING))){
+            if(!allowed(event.getEntity().getLocation()) || !(projectile.getShooter() instanceof Player actor)
+                || !Threads.owned(actor) || !allowed(actor.getLocation()))event.setCancelled(true);
+        }
+    }
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void noFlameIgnition(EntityCombustByEntityEvent event) {
+        if(event.getCombuster().getPersistentDataContainer().has(noBlockDamageKey,PersistentDataType.BYTE))event.setCancelled(true);
+    }
     private boolean damageAllowed(LivingEntity target,Player actor,double amount){
         if(amount<=0||!Threads.owned(actor)||!Threads.owned(target)||!allowed(target.getLocation())||!allowed(actor.getLocation()))return false;
-        var previous=target.getLastDamageCause();
-        secondary.set(true);
+        if(secondary.get()!=null)return false;
+        DamageAttempt attempt=new DamageAttempt(target);
+        secondary.set(attempt);
         try{target.damage(amount,actor);}finally{secondary.remove();}
-        var current=target.getLastDamageCause();
-        return current!=null&&current!=previous&&!current.isCancelled()&&current.getFinalDamage()>0;
+        return attempt.event!=null&&!attempt.event.isCancelled()&&attempt.event.getFinalDamage()>0;
     }
     private void cue(Player player,Particle particle,Sound sound){
         if(plugin.getConfig().getBoolean("sounds.enabled",true))player.playSound(player.getLocation(),sound,1,1);
@@ -449,6 +455,7 @@ public final class WeaponListener implements Listener {
         UUID id=player.getUniqueId();
         if(!cooldowns.reserve(id,type.id()))return;
         if(type==WeaponType.DASH){
+            if(!plugin.getConfig().getMapList("protected-regions").isEmpty()){cooldowns.finish(id,type.id(),0,false);player.sendMessage(Text.parse("<red>Dash is disabled while region boundaries are configured."));return;}
             player.setVelocity(direction.multiply(Math.min(last.distance(start)/3,config("dash.strength",1.4))).setY(.1));
             cooldowns.finish(id,type.id(),items.cooldown(type),true);
             cue(player,Particle.CLOUD,Sound.ENTITY_BREEZE_WIND_BURST);

@@ -45,6 +45,7 @@ public final class WeaponHud implements Listener {
     private static final class State {
         List<WeaponType> weapons=List.of();
         int nextScan=0;
+        int nextRender=0;
         boolean visible;
         String previous="";
         Component rendered=Component.empty();
@@ -72,6 +73,8 @@ public final class WeaponHud implements Listener {
             if(state.visible) player.sendActionBar(Component.empty());
             state.visible=false; return;
         }
+        if (state.nextRender>0 && state.visible) {state.nextRender-=5; return;}
+        state.nextRender=Math.max(5,Math.min(30,c.getInt("refresh-interval-ticks",5)))-5;
         StringJoiner text=new StringJoiner(c.getString("format.separator"," <dark_gray>|</dark_gray> "));
         for(WeaponType type:state.weapons) {
             long ms=cooldowns.remaining(player.getUniqueId(),type.id());
