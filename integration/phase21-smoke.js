@@ -26,8 +26,20 @@ bot.once('spawn',async()=>{
   assert.ok(swords.length>=4,'four grants present');
   assert.ok(bars.some(x=>(x.match(/READY/g)||[]).length>=4),'HUD has four distinct weapon segments');
   // first use speed, then shield. Defaults both use sneak-right-click.
-  await bot.equip(swords[2],'hand');bot.setControlState('sneak',true);await sleep(300);bot.activateItem();await sleep(800);bot.deactivateItem();
-  await bot.equip(swords[3],'hand');await sleep(250);bot.activateItem();await sleep(1300);bot.deactivateItem();bot.setControlState('sneak',false);
+  const activate=async(item)=>{
+   await bot.equip(item,'hand');await sleep(600);
+   console.log('held slot',bot.heldItem?.slot,bot.heldItem?.displayName,'sneak',bot.getControlState('sneak'));
+   bot.setControlState('sneak',true);
+   bot._client.write('player_input',{inputs:{shift:true}});
+   await sleep(400);
+   const floor=bot.blockAt(bot.entity.position.offset(0,-1,0));
+   if(floor&&floor.name!=='air'){
+    await bot.lookAt(floor.position.offset(.5,1,.5),true);
+    await bot.activateBlock(floor);
+   }
+   bot.activateItem();await sleep(1500);bot.deactivateItem();
+  }
+  await activate(swords[2]);await activate(swords[3]);bot.setControlState('sneak',false);
   console.log('after abilities',bars.slice(-6));
   assert.ok(bars.some(x=>(x.match(/\d+s/g)||[]).length>=2),'two independent countdowns visible');
   console.log('SMOKE PASS',port);clearTimeout(timer);bot.quit();process.exit(0);

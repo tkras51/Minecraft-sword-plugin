@@ -24,3 +24,4 @@ Four JUnit tests passed on the intermediate build: independent canonical timers 
 - Both platform smoke tests FAILED the two-cooldown assertion after synthetic sneak/use input. This is not yet verified as a client or plugin issue. No claim that live weapon combinations pass.
 - Paper/Folia 26.3 and Folia 26.1.2: UNVERIFIED. Folia 26.1.2 build 8 downloaded and checksum checked but not booted. Protection plugins and Vault were not installed in runtime tests.
 - Final JAR SHA-256: 07d094893a1ecaf2d499ade697bbd9551c1705a6b1de19597a2fa2b3958fce.
+- Paper follow-up: direct player-input packet, equipped-slot logging and floor interaction still produced four READY segments but no countdowns. The two-cooldown assertion remains FAILED. In-game manual and event-level diagnosis required before release.
