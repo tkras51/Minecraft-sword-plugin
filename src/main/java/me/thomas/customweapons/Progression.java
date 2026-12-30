@@ -53,9 +53,23 @@ public final class Progression implements Listener, AutoCloseable {
     public boolean owns(UUID id,String cosmetic){return owned.contains(id+"/"+cosmetic);}
     public void ownership(UUID id,String cosmetic,boolean grant){synchronized(lock){String k=id+"/"+cosmetic;if(grant)owned.add(k);else owned.remove(k);cosmeticDirty.add(k);}}
     public Stats stats(UUID player,String weapon){return cache.getOrDefault(new Key(player,weapon),Stats.empty());}
-    private void update(Key key,java.util.function.UnaryOperator<Stats> op){synchronized(lock){cache.compute(key,(k,v)->op.apply(v==null?Stats.empty():v));dirty.add(key);}}
+    private void update(Key key,java.util.function.UnaryOperator<Stats> op){
+        int before,after;
+        synchronized(lock){
+            Stats previous=cache.getOrDefault(key,Stats.empty());
+            Stats next=op.apply(previous);cache.put(key,next);dirty.add(key);
+            before=levelFor(previous.xp);after=levelFor(next.xp);
+            if(after>before)for(int level=before+1;level<=after;level++){
+                for(String cosmetic:plugin.getConfig().getStringList("mastery.rewards."+key.weapon+"."+level)){
+                    if(plugin.cosmetics()!=null&&plugin.cosmetics().ids().contains(cosmetic))ownership(key.player,cosmetic,true);
+                }
+            }
+        }
+        if(after>before)org.bukkit.Bukkit.getGlobalRegionScheduler().execute(plugin,()->org.bukkit.Bukkit.getPluginManager().callEvent(new me.thomas.customweapons.event.MasteryLevelUpEvent(key.player,key.weapon,before,after)));
+    }
     public void xp(UUID id,String weapon,long amount){if(amount<0)throw new IllegalArgumentException("negative XP");update(new Key(id,weapon),v->new Stats(v.kills,v.deaths,v.assists,v.damage,v.activations,v.hits,v.abilityKills,v.streak,v.best,Math.min(Long.MAX_VALUE-amount,v.xp)+amount,v.purchases));}
-    public int level(UUID id,String weapon){long value=stats(id,weapon).xp;int level=1;List<Integer> levels=plugin.getConfig().getIntegerList("mastery.thresholds");if(levels.isEmpty())levels=List.of(0,100,250,500,1000,1750,2750,4000,6000,10000);for(int i=1;i<levels.size();i++){if(value>=levels.get(i))level=i+1;else break;}return level;}
+    public int level(UUID id,String weapon){return levelFor(stats(id,weapon).xp);}
+    private int levelFor(long value){int level=1;List<Integer> levels=plugin.getConfig().getIntegerList("mastery.thresholds");if(levels.isEmpty())levels=List.of(0,100,250,500,1000,1750,2750,4000,6000,10000);for(int i=1;i<levels.size();i++){if(value>=levels.get(i))level=i+1;else break;}return level;}
     public void purchase(UUID id,String weapon){update(new Key(id,weapon),v->new Stats(v.kills,v.deaths,v.assists,v.damage,v.activations,v.hits,v.abilityKills,v.streak,v.best,v.xp,v.purchases+1));}
     public void activation(UUID id,String weapon){update(new Key(id,weapon),v->new Stats(v.kills,v.deaths,v.assists,v.damage,v.activations+1,v.hits,v.abilityKills,v.streak,v.best,v.xp,v.purchases));}
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
@@ -85,12 +99,13 @@ public final class Progression implements Listener, AutoCloseable {
         long window=plugin.getConfig().getLong("mastery.assist-window-seconds",20)*1000;
         if(h==null||now-h.time>window)return;
         boolean reward=claimReward(killer.getUniqueId(),id,now);
-        update(h.attacker,v->new Stats(v.kills+1,v.deaths,v.assists,v.damage,v.activations,v.hits,v.abilityKills+(h.ability?1:0),v.streak+1,Math.max(v.best,v.streak+1),v.xp+(reward?Math.max(0,plugin.getConfig().getInt("mastery.kill-xp",50)):0),v.purchases));
+        update(h.attacker,v->new Stats(v.kills+1,v.deaths,v.assists,v.damage,v.activations,v.hits,v.abilityKills+(h.ability?1:0),v.streak+1,Math.max(v.best,v.streak+1),addXp(v.xp,reward?Math.max(0,plugin.getConfig().getInt("mastery.kill-xp",50)):0),v.purchases));
         for(Hit assist:credited.values())if(!assist.attacker.player.equals(killer.getUniqueId())&&now-assist.time<=window){
             boolean assistReward=claimReward(assist.attacker.player,id,now);
-            update(assist.attacker,v->new Stats(v.kills,v.deaths,v.assists+1,v.damage,v.activations,v.hits,v.abilityKills,v.streak,v.best,v.xp+(assistReward?Math.max(0,plugin.getConfig().getInt("mastery.assist-xp",15)):0),v.purchases));
+            update(assist.attacker,v->new Stats(v.kills,v.deaths,v.assists+1,v.damage,v.activations,v.hits,v.abilityKills,v.streak,v.best,addXp(v.xp,assistReward?Math.max(0,plugin.getConfig().getInt("mastery.assist-xp",15)):0),v.purchases));
         }
     }
+    private static long addXp(long xp,long reward){return Math.min(Long.MAX_VALUE-reward,xp)+reward;}
     private boolean claimReward(UUID attacker, UUID victim, long now) {
         long interval=Math.max(0, plugin.getConfig().getLong("mastery.repeat-kill-seconds",180))*1000;
         synchronized(lock) {

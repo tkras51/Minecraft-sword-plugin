@@ -66,6 +66,15 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
                 }
                 return true;
             }
+            case "xp" -> {
+                if(!sender.hasPermission("skiesweapons.admin")&&!sender.hasPermission("customweapons.admin")){sender.sendMessage(Text.parse("<red>No permission."));return true;}
+                if(args.length!=4){sender.sendMessage(Text.parse("<yellow>/sw xp <player> <weapon> <amount>"));return true;}
+                Player target=Bukkit.getPlayerExact(args[1]); WeaponType type=WeaponType.byId(args[2]);
+                long amount;try{amount=Long.parseLong(args[3]);}catch(NumberFormatException ex){amount=-1;}
+                if(target==null||type==null||amount<0){sender.sendMessage(Text.parse("<red>Invalid player, weapon or XP."));return true;}
+                plugin.progression().xp(target.getUniqueId(),type.id(),amount);
+                sender.sendMessage(Text.parse("<green>Mastery XP awarded."));return true;
+            }
             case "cooldown" -> {
                 if(!sender.hasPermission("customweapons.admin")&&!sender.hasPermission("skiesweapons.admin"))return true;
                 if(args.length<3)return true;
@@ -262,7 +271,7 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
                 if (type.id().startsWith(prefix)) suggestions.add(type.id());
             }
 
-            for (String sub : List.of("list", "shop", "reload", "setprice", "stats", "mastery", "collection", "leaderboard", "give", "cooldown", "cosmetics", "cosmetic")) {
+            for (String sub : List.of("list", "shop", "reload", "setprice", "stats", "mastery", "collection", "leaderboard", "give", "cooldown", "cosmetics", "cosmetic", "xp")) {
                 if (sub.startsWith(prefix)) suggestions.add(sub);
             }
 

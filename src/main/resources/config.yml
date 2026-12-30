@@ -331,3 +331,8 @@ mastery:
   assist-xp: 15
   repeat-kill-seconds: 180
   assist-window-seconds: 20
+  # Optional cosmetic IDs awarded on crossing a level. Empty preserves existing balance.
+  # rewards:
+  #   flame:
+  #     "5": [frostbound_flame]
+  rewards: {}
