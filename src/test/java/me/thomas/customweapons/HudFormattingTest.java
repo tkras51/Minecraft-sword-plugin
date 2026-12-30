@@ -14,6 +14,13 @@ class HudFormattingTest {
     @Test void noPrematureZeroAndPrecision(){
         assertEquals("1",HudFormatting.seconds(1,0));assertEquals("0",HudFormatting.seconds(0,0));assertEquals("8.4",HudFormatting.seconds(8310,1));assertEquals("12",HudFormatting.seconds(11001,0));
     }
+    @Test void overflowGroupingNeverDiscardsAnyWeapon(){
+        List<WeaponType> weapons=List.of(WeaponType.values());
+        var groups=HudFormatting.groups(weapons,4);
+        assertEquals(List.of(4,4,4,1),groups.stream().map(List::size).toList());
+        assertEquals(weapons,groups.stream().flatMap(Collection::stream).toList());
+        assertEquals(13,new HashSet<>(weapons.stream().map(HudFormatting::label).toList()).size());
+    }
     @Test void compactModeRetainsAllThirteenSegments(){
         List<String> states=Collections.nCopies(13,"READY");
         assertEquals(13,HudFormatting.join(states," | ","|").split("\\|").length);
