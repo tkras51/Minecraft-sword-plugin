@@ -21,6 +21,7 @@ import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
@@ -47,6 +48,7 @@ public final class WeaponListener implements Listener {
     private final NamespacedKey resolvedKey;
     private record Shield(long end, double remaining) {}
     private final Map<UUID, Shield> shields = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> dashing=new ConcurrentHashMap<>();
     private final Map<UUID, Long> poison = new ConcurrentHashMap<>();
     private final Random random = new Random();
 
@@ -98,7 +100,7 @@ public final class WeaponListener implements Listener {
 
         // Never teleport someone into a wall either.
         if (!isSafeStand(destination)) return;
-        if (!allowed(destination) || !allowed(target.getLocation())) return;
+        if (!allowed(destination) || !allowed(target.getLocation()) || !safePath(target.getLocation(),destination,false)) return;
         if (cooldowns.blocked(player, WeaponType.CHAIN, items.cooldown(WeaponType.CHAIN))) return;
 
         Location hand = player.getEyeLocation().clone();
@@ -207,8 +209,8 @@ public final class WeaponListener implements Listener {
             return new Shield(v.end,v.remaining-absorb);
         });
     }
-    @EventHandler public void cleanup(PlayerQuitEvent e){shields.remove(e.getPlayer().getUniqueId());poison.remove(e.getPlayer().getUniqueId());}
-    @EventHandler public void death(PlayerDeathEvent e){shields.remove(e.getEntity().getUniqueId());poison.remove(e.getEntity().getUniqueId()); if(plugin.getConfig().getBoolean("cooldown-reset-on-death",false))cooldowns.reset(e.getEntity().getUniqueId(),null);}
+    @EventHandler public void cleanup(PlayerQuitEvent e){shields.remove(e.getPlayer().getUniqueId());poison.remove(e.getPlayer().getUniqueId());dashing.remove(e.getPlayer().getUniqueId());}
+    @EventHandler public void death(PlayerDeathEvent e){shields.remove(e.getEntity().getUniqueId());poison.remove(e.getEntity().getUniqueId());dashing.remove(e.getEntity().getUniqueId()); if(plugin.getConfig().getBoolean("cooldown-reset-on-death",false))cooldowns.reset(e.getEntity().getUniqueId(),null);}
 
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
@@ -393,6 +395,33 @@ public final class WeaponListener implements Listener {
             && floor.getType().isSolid() && !Set.of(Material.MAGMA_BLOCK,Material.CAMPFIRE,Material.SOUL_CAMPFIRE,Material.CACTUS).contains(floor.getType());
     }
 
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void dashPath(PlayerMoveEvent event){
+        Player player=event.getPlayer();UUID id=player.getUniqueId();
+        Long until=dashing.get(id);
+        if(until==null)return;
+        if(until<System.currentTimeMillis()){dashing.remove(id,until);return;}
+        if(!safePath(event.getFrom(),event.getTo(),false)){
+            event.setCancelled(true);player.setVelocity(new Vector());dashing.remove(id,until);
+        }
+    }
+    @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true)
+    public void dashFall(EntityDamageEvent event){
+        if(event.getCause()==EntityDamageEvent.DamageCause.FALL&&event.getEntity() instanceof Player player&&plugin.getConfig().getBoolean("dash.prevent-fall-damage",true)
+            &&dashing.getOrDefault(player.getUniqueId(),0L)>System.currentTimeMillis())event.setCancelled(true);
+    }
+    private boolean safePath(Location from,Location to,boolean stand) {
+        if(to==null||!Objects.equals(from.getWorld(),to.getWorld())||!Threads.owned(from)||!Threads.owned(to))return false;
+        double length=from.distance(to);if(length>32)return false;
+        int steps=Math.max(1,(int)Math.ceil(length/.2));
+        Vector delta=to.toVector().subtract(from.toVector());
+        for(int i=0;i<=steps;i++){
+            Location pos=from.clone().add(delta.clone().multiply((double)i/steps));
+            if(!Threads.owned(pos)||!allowed(pos)||!pos.getBlock().isPassable()||!pos.getBlock().getRelative(BlockFace.UP).isPassable())return false;
+            if(stand&&!isSafeStand(pos))return false;
+        }
+        return true;
+    }
     private boolean allowed(Location at) {
         for (Map<?,?> region:plugin.getConfig().getMapList("protected-regions")) {
             if(!at.getWorld().getName().equals(region.get("world")))continue;
@@ -455,7 +484,7 @@ public final class WeaponListener implements Listener {
         UUID id=player.getUniqueId();
         if(!cooldowns.reserve(id,type.id()))return;
         if(type==WeaponType.DASH){
-            if(!plugin.getConfig().getMapList("protected-regions").isEmpty()){cooldowns.finish(id,type.id(),0,false);player.sendMessage(Text.parse("<red>Dash is disabled while region boundaries are configured."));return;}
+            dashing.put(id,System.currentTimeMillis()+1500);
             player.setVelocity(direction.multiply(Math.min(last.distance(start)/3,config("dash.strength",1.4))).setY(.1));
             cooldowns.finish(id,type.id(),items.cooldown(type),true);
             cue(player,Particle.CLOUD,Sound.ENTITY_BREEZE_WIND_BURST);
@@ -468,6 +497,9 @@ public final class WeaponListener implements Listener {
         }
     }
     private double config(String path, double fallback) {
-        return plugin.getConfig().getDouble(path, fallback);
+        double value=plugin.getConfig().getDouble(path,fallback);
+        if(!Double.isFinite(value)||value<0)return fallback;
+        if(path.endsWith("radius")||path.endsWith("distance"))return Math.min(value,32);
+        return Math.min(value,100000);
     }
 }

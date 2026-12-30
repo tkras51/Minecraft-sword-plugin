@@ -6,4 +6,4 @@ hud.yml controls inventory ordering, inventory sources, timing, ready gradients,
 
 cosmetics.yml contains disabled Frostbound example mappings for each weapon. Enable only after assigning corresponding resource-pack models.
 
-protected-regions accepts maps with world, min-x/max-x, min-y/max-y and min-z/max-z. This is preliminary protection, not a production claim plugin integration. Dash is conservatively disabled when protected cuboids are configured until fully swept-path movement protection is validated.
+protected-regions accepts maps with world, min-x/max-x, min-y/max-y and min-z/max-z. This is preliminary protection, not a production claim plugin integration. Dash now checks sampled paths and cancels movement during its short dash window. This remains unverified in real region-boundary tests.
