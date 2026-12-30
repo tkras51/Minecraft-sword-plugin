@@ -29,6 +29,10 @@ const timer=setTimeout(()=>{console.log('TIMEOUT');process.exit(1)},120000);
 bot.once('spawn',async()=>{
  try{
   await sleep(2500);
+  // This suite checks activation, not incoming combat damage. Prevent ambient mob deaths.
+  bot.chat('/effect give SkiesTester minecraft:resistance 120 4 true');
+  bot.chat('/effect give SkiesTester minecraft:instant_health 1 5 true');
+  await sleep(400);
   bot.chat('/cw hud auto');await sleep(400);
   bot.chat('/sw cooldown reset SkiesTester');await sleep(350);
   bot.chat('/clear SkiesTester');await sleep(600);
