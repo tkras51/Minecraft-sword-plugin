@@ -1,0 +1,9 @@
+{
+  "name": "skiesweapons-integration",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "mineflayer": "4.39.1",
+    "prismarine-nbt": "2.10.0"
+  }
+}

@@ -6,3 +6,5 @@ target/
 *.iml
 .vscode/
 .DS_Store
+
+integration/node_modules/
