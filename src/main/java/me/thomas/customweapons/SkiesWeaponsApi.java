@@ -17,6 +17,7 @@ public final class SkiesWeaponsApi {
     public Progression.Stats stats(UUID player,String id){return plugin.progression().stats(player,id);}
     public int mastery(UUID player,String id){return plugin.progression().level(player,id);}
     public void awardXp(UUID player,String id,long xp){if(WeaponType.byId(id)==null)throw new IllegalArgumentException("Unknown weapon");plugin.progression().xp(player,id,xp);}
+    public boolean discovered(UUID player,String id){return plugin.progression().discovered(player,id);}
     public boolean ownsCosmetic(UUID player,String id){return plugin.progression().owns(player,id);}
     public boolean applyCosmetic(Player player,String id){return plugin.cosmetics().apply(player,id);}
     public boolean removeCosmetic(Player player){return plugin.cosmetics().remove(player);}

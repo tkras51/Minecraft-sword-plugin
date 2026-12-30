@@ -107,6 +107,8 @@ public final class WeaponHud implements Listener {
             }
             if(c.getBoolean("display.include-offhand",true))items.typeOf(inv.getItemInOffHand()).ifPresent(unique::add);
             state.weapons=HudFormatting.inventoryOrder(unique,c.getString("display.ordering","inventory").equalsIgnoreCase("fixed"),Comparator.naturalOrder());
+            plugin.progression().remember(player);
+            state.weapons.forEach(type->plugin.progression().discover(player.getUniqueId(),type.id()));
             state.nextScan=Math.max(5,Math.min(20,c.getInt("inventory-reconciliation-ticks",5)));
         }
         state.nextScan-=5;

@@ -39,7 +39,7 @@ final class ProgressionGui implements Listener {
         if(selected==View.LEADERBOARD&&weapon!=null){
             int index=0;
             for(var row:plugin.progression().leaderboard(weapon.id())){
-                String id=row.getKey().player().toString();
+                String id=plugin.progression().displayName(row.getKey().player());
                 button(m,10+(index/7)*9+index++%7,icon(Material.PLAYER_HEAD,"<white>"+id,"<gray>Kills: <green>"+row.getValue().kills(),"<gray>XP: <light_purple>"+row.getValue().xp()),null);
             }
         }else{
@@ -53,7 +53,7 @@ final class ProgressionGui implements Listener {
                 lore.add("<gray>Mastery <light_purple>"+plugin.progression().level(p.getUniqueId(),type.id())+" <dark_gray>• <white>"+s.xp()+" XP");
                 if(selected==View.COLLECTION){
                     boolean carrying=Arrays.stream(p.getInventory().getContents()).anyMatch(item->plugin.items().typeOf(item).orElse(null)==type);
-                    lore.add(carrying?"<green>In your inventory":s.purchases()>0?"<light_purple>Previously purchased":"<gray>Not discovered");
+                    lore.add(carrying?"<green>In your inventory":plugin.progression().discovered(p.getUniqueId(),type.id())?"<light_purple>Discovered":"<gray>Not discovered");
                 }
                 if(selected==View.MASTERY){
                     long next=plugin.progression().nextThreshold(p.getUniqueId(),type.id());
