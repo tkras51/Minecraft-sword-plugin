@@ -2,6 +2,8 @@ package me.thomas.customweapons;
 
 import org.bukkit.entity.Player;
 import java.io.IOException;
+import java.sql.*;
+import java.util.function.BiConsumer;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -19,25 +21,44 @@ public final class Cooldowns implements AutoCloseable {
     private final ScheduledExecutorService writer;
     private final Object lock = new Object();
     private volatile boolean dirty;
+    private volatile BiConsumer<UUID,String> observer=(id,weapon)->{};
     Cooldowns(Path path, LongSupplier clock, Logger logger) throws IOException {
         this.path = path; this.clock = clock; this.logger = logger;
-        if (Files.exists(path)) {
-            Properties data = new Properties();
-            try (var in = Files.newInputStream(path)) { data.load(in); }
-            for (String key : data.stringPropertyNames()) {
-                int sep = key.indexOf('/');
-                try {
-                    Key id = new Key(UUID.fromString(key.substring(0, sep)), key.substring(sep+1));
-                    long end = Long.parseLong(data.getProperty(key));
-                    if (end > clock.getAsLong()) readyAt.put(id, end);
-                } catch (RuntimeException ex) { throw new IOException("Invalid cooldown record " + key, ex); }
+        try {
+            Files.createDirectories(path.toAbsolutePath().getParent());
+            Class.forName("org.sqlite.JDBC");
+            try(Connection connection=connect(); Statement statement=connection.createStatement()) {
+                statement.execute("CREATE TABLE IF NOT EXISTS cooldowns(player TEXT NOT NULL, weapon TEXT NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY(player,weapon))");
+                statement.execute("PRAGMA user_version=1");
+                try(ResultSet rows=statement.executeQuery("SELECT player,weapon,expires FROM cooldowns")){
+                    while(rows.next()) {
+                        long expiry=rows.getLong(3);
+                        if(expiry>clock.getAsLong())readyAt.put(new Key(UUID.fromString(rows.getString(1)),rows.getString(2)),expiry);
+                    }
+                }
             }
-        }
+            Path legacy=path.resolveSibling("cooldowns.properties");
+            if(!legacy.equals(path)&&Files.exists(legacy)&&readyAt.isEmpty()){
+                Properties data=new Properties();
+                try(var input=Files.newInputStream(legacy)){data.load(input);}
+                for(String key:data.stringPropertyNames()){
+                    int sep=key.indexOf('/');long end=Long.parseLong(data.getProperty(key));
+                    if(end>clock.getAsLong())readyAt.put(new Key(UUID.fromString(key.substring(0,sep)),key.substring(sep+1)),end);
+                }
+                dirty=true;flush();if(dirty)throw new IOException("Cooldown migration could not be saved");Files.move(legacy,legacy.resolveSibling("cooldowns.properties.migrated"),StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (SQLException|ClassNotFoundException|RuntimeException ex) {throw new IOException("Cannot open cooldown database",ex);}
         writer = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread thread = new Thread(r, "SkiesWeapons-cooldowns"); thread.setDaemon(true); return thread;
         });
         writer.scheduleWithFixedDelay(this::flush, 1, 1, TimeUnit.SECONDS);
     }
+    private Connection connect()throws SQLException {
+        Connection c=DriverManager.getConnection("jdbc:sqlite:"+path.toAbsolutePath());
+        try(Statement s=c.createStatement()){s.execute("PRAGMA busy_timeout=5000");}
+        return c;
+    }
+    void activationObserver(BiConsumer<UUID,String> observer){this.observer=observer;}
     public long remaining(UUID player, String weapon) {
         return Math.max(0, readyAt.getOrDefault(new Key(player, weapon), 0L) - clock.getAsLong());
     }
@@ -55,6 +76,7 @@ public final class Cooldowns implements AutoCloseable {
                 readyAt.put(key, clock.getAsLong() + seconds * 1000L); dirty = true;
             }
         }
+        if(success)observer.accept(player,weapon);
     }
     public boolean start(UUID player, String weapon, int seconds) {
         if (!reserve(player, weapon)) return false;
@@ -73,22 +95,21 @@ public final class Cooldowns implements AutoCloseable {
         }
     }
     private void flush() {
-        Properties data = new Properties();
-        synchronized (lock) {
-            readyAt.entrySet().removeIf(e -> e.getValue() <= clock.getAsLong());
-            if (!dirty) return;
-            readyAt.forEach((k,v) -> data.setProperty(k.player + "/" + k.weapon, Long.toString(v)));
-            dirty = false;
+        Map<Key,Long> data=new HashMap<>();
+        synchronized(lock){
+            if(readyAt.entrySet().removeIf(e->e.getValue()<=clock.getAsLong()))dirty=true;
+            if(!dirty)return;
+            data.putAll(readyAt);dirty=false;
         }
-        try {
-            Files.createDirectories(path.toAbsolutePath().getParent());
-            Path tmp = path.resolveSibling(path.getFileName()+".tmp");
-            try (var out = Files.newOutputStream(tmp)) { data.store(out, "Absolute cooldown expiry in milliseconds"); }
-            try { Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
-            catch (AtomicMoveNotSupportedException ex) { Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING); }
-        } catch (IOException ex) {
-            dirty = true; logger.severe("Cooldown save failed: " + ex.getMessage());
-        }
+        try(Connection connection=connect(); Statement clear=connection.createStatement();
+            PreparedStatement insert=connection.prepareStatement("INSERT INTO cooldowns(player,weapon,expires) VALUES(?,?,?)")){
+            connection.setAutoCommit(false);
+            clear.executeUpdate("DELETE FROM cooldowns");
+            for(var row:data.entrySet()){
+                insert.setString(1,row.getKey().player.toString());insert.setString(2,row.getKey().weapon);insert.setLong(3,row.getValue());insert.addBatch();
+            }
+            insert.executeBatch();connection.commit();
+        }catch(SQLException ex){dirty=true;logger.severe("Cooldown save failed: "+ex.getMessage());}
     }
     @Override public void close() {
         writer.submit(this::flush); writer.shutdown();

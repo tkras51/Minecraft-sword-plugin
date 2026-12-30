@@ -11,7 +11,7 @@ class CooldownsTest {
     @TempDir Path dir;
     final UUID player=UUID.randomUUID();
     final AtomicLong now=new AtomicLong(10000);
-    Cooldowns open() throws Exception {return new Cooldowns(dir.resolve("cooldowns.properties"),now::get,Logger.getAnonymousLogger());}
+    Cooldowns open() throws Exception {return new Cooldowns(dir.resolve("cooldowns.db"),now::get,Logger.getAnonymousLogger());}
     @Test void independentCanonicalTimersAndRestart() throws Exception {
         try(var c=open()){
             assertTrue(c.start(player,"dash",15));

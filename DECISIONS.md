@@ -10,3 +10,4 @@
 - Initial combat effects only run with both entities owned by the current region; cross-region operation needs dedicated runtime verification.
 - Cooldown snapshots use atomic replacement as an intermediate persistence implementation. Until migration to SQLite, shutdown flush is tested but abrupt process failure can lose the most recent snapshot.
 - Cosmetic examples are disabled until models are supplied by the server resource pack.
+- Cooldowns now use a dedicated SQLite database with asynchronous transactional snapshots and migration of intermediate properties data. Abrupt process failure may still lose the unsaved interval.

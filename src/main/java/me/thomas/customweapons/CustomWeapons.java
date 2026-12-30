@@ -47,9 +47,10 @@ public final class CustomWeapons extends JavaPlugin {
         economy = Economy.hook(this);
         shop = new ShopGui(this, items, economy);
 
-        try { cooldowns = new Cooldowns(getDataFolder().toPath().resolve("cooldowns.properties"), System::currentTimeMillis, getLogger()); }
+        try { cooldowns = new Cooldowns(getDataFolder().toPath().resolve("cooldowns.db"), System::currentTimeMillis, getLogger()); }
         catch (IOException ex) { throw new IllegalStateException("Cannot load cooldowns", ex); }
         try { progression = new Progression(this); } catch (Exception ex) { throw new IllegalStateException("Cannot open progression database",ex); }
+        cooldowns.activationObserver(progression::activation);
         getServer().getPluginManager().registerEvents(progression,this);
         cosmetics=new Cosmetics(this);
         Bukkit.getServicesManager().register(SkiesWeaponsApi.class,new SkiesWeaponsApi(this),this,org.bukkit.plugin.ServicePriority.Normal);
