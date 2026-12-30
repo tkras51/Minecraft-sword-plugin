@@ -20,3 +20,11 @@
 - Initial SQLite statistics and cosmetic ownership implemented. Full progression/anti-farm/ability attribution, pending ice, equipped preferences, GUI and extensive migrations outstanding.
 - Initial Java service API and cosmetic model application/removal implemented. Full events, region integration, PlaceholderAPI and command coverage outstanding.
 - No runtime server tests or visual screenshots yet.
+
+## Verified checkpoint
+- [x] Clean package with Java 21, seven automated tests passing.
+- [x] Final build booted and scheduler probe succeeded on Paper 1.21.4-232 and Folia 1.21.4-6.
+- [x] Bot grants and multi-weapon READY segments observed on both.
+- [ ] Runtime independent activation: bot smoke failed the two-countdown assertion on both, under investigation.
+- [ ] Latest server runtime matrix, protection/economy integrations and complete end-to-end test coverage.
+- [ ] Full release readiness. Do not merge or deploy to production until remaining requirements and smoke tests pass.
