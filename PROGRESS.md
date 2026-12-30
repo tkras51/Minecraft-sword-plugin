@@ -57,3 +57,4 @@
 ## 5.0.2
 - Implemented actionbar-only automatic HUD, crouch input handling, movement validation and blocked-ability feedback.
 - Added regression coverage for HUD mode and expanded bot air-click ability checks. Runtime results to be recorded in TESTING.md.
+- Final 5.0.2 unit tests: 15/15. Paper and Folia 1.21.4 bot smoke both passed including eight active ability triggers and nine-weapon actionbar, six menus and purchase; see TESTING.md for unverified combat and integrations.
