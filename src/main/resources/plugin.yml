@@ -31,3 +31,10 @@ permissions:
   customweapons.admin:
     description: Allows /weapon setprice
     default: op
+
+  skiesweapons.admin:
+    default: op
+  skiesweapons.give:
+    default: op
+  skiesweapons.cooldown.bypass:
+    default: false

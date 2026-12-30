@@ -324,3 +324,10 @@ messages:
   gave: "%prefix%<gray>Gave %weapon% <gray>to <white>%player%<gray>."
   reloaded: "%prefix%<green>CustomWeapons configuration reloaded."
   price-set: "%prefix%<green>%weapon% <green>now costs <gold>%price%<green>."
+
+mastery:
+  thresholds: [0, 100, 250, 500, 1000, 1750, 2750, 4000, 6000, 10000]
+  kill-xp: 50
+  assist-xp: 15
+  repeat-kill-seconds: 180
+  assist-window-seconds: 20

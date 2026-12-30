@@ -1,0 +1,80 @@
+# Enable entries only once the matching resource pack model is available.
+cosmetics:
+  frostbound_flame:
+    collection: frostbound
+    display-name: "<aqua>Frostbound Flame"
+    enabled: false
+    weapons: [flame]
+    custom-model-data: 10001
+  frostbound_zeus:
+    collection: frostbound
+    display-name: "<aqua>Frostbound Zeus"
+    enabled: false
+    weapons: [zeus]
+    custom-model-data: 10002
+  frostbound_chain:
+    collection: frostbound
+    display-name: "<aqua>Frostbound Chain"
+    enabled: false
+    weapons: [chain]
+    custom-model-data: 10003
+  frostbound_lifesteal:
+    collection: frostbound
+    display-name: "<aqua>Frostbound Lifesteal"
+    enabled: false
+    weapons: [lifesteal]
+    custom-model-data: 10004
+  frostbound_axe:
+    collection: frostbound
+    display-name: "<aqua>Frostbound Axe"
+    enabled: false
+    weapons: [axe]
+    custom-model-data: 10005
+  frostbound_warden:
+    collection: frostbound
+    display-name: "<aqua>Frostbound Warden"
+    enabled: false
+    weapons: [warden]
+    custom-model-data: 10006
+  frostbound_icebow:
+    collection: frostbound
+    display-name: "<aqua>Frostbound Icebow"
+    enabled: false
+    weapons: [icebow]
+    custom-model-data: 10007
+  frostbound_dash:
+    collection: frostbound
+    display-name: "<aqua>Frostbound Dash"
+    enabled: false
+    weapons: [dash]
+    custom-model-data: 10008
+  frostbound_poison:
+    collection: frostbound
+    display-name: "<aqua>Frostbound Poison"
+    enabled: false
+    weapons: [poison]
+    custom-model-data: 10009
+  frostbound_teleport:
+    collection: frostbound
+    display-name: "<aqua>Frostbound Teleport"
+    enabled: false
+    weapons: [teleport]
+    custom-model-data: 10010
+  frostbound_shield:
+    collection: frostbound
+    display-name: "<aqua>Frostbound Shield"
+    enabled: false
+    weapons: [shield]
+    custom-model-data: 10011
+  frostbound_speed:
+    collection: frostbound
+    display-name: "<aqua>Frostbound Speed"
+    enabled: false
+    weapons: [speed]
+    custom-model-data: 10012
+  frostbound_explosivebow:
+    collection: frostbound
+    display-name: "<aqua>Frostbound Explosivebow"
+    enabled: false
+    weapons: [explosivebow]
+    custom-model-data: 10013

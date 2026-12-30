@@ -18,6 +18,8 @@ public final class CustomWeapons extends JavaPlugin {
     private ShopGui shop;
     private Cooldowns cooldowns;
     private WeaponHud hud;
+    private Progression progression;
+    private Cosmetics cosmetics;
 
     @Override
     public void onLoad() {
@@ -47,6 +49,10 @@ public final class CustomWeapons extends JavaPlugin {
 
         try { cooldowns = new Cooldowns(getDataFolder().toPath().resolve("cooldowns.properties"), System::currentTimeMillis, getLogger()); }
         catch (IOException ex) { throw new IllegalStateException("Cannot load cooldowns", ex); }
+        try { progression = new Progression(this); } catch (Exception ex) { throw new IllegalStateException("Cannot open progression database",ex); }
+        getServer().getPluginManager().registerEvents(progression,this);
+        cosmetics=new Cosmetics(this);
+        Bukkit.getServicesManager().register(SkiesWeaponsApi.class,new SkiesWeaponsApi(this),this,org.bukkit.plugin.ServicePriority.Normal);
         hud = new WeaponHud(this, items, cooldowns);
         getServer().getPluginManager().registerEvents(hud, this);
         Bukkit.getGlobalRegionScheduler().run(this, task -> Bukkit.getOnlinePlayers().forEach(hud::track));
@@ -85,10 +91,13 @@ public final class CustomWeapons extends JavaPlugin {
         economy = Economy.hook(this);
         shop.rebuild();
         hud.reload();
+        cosmetics.reload();
     }
 
-    @Override public void onDisable() { if (cooldowns != null) cooldowns.close(); }
+    @Override public void onDisable() { if (cooldowns != null) cooldowns.close(); if(progression!=null)progression.close(); }
     public Cooldowns cooldowns() { return cooldowns; }
+    public Cosmetics cosmetics(){return cosmetics;}
+    public Progression progression(){return progression;}
     public WeaponHud hud() { return hud; }
     public WeaponItems items() {
         return items;

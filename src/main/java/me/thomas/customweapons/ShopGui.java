@@ -233,6 +233,7 @@ public final class ShopGui implements Listener {
         if (price > 0 && !mode.equals("free") && !charge(player, type, price, mode)) return;
 
         ItemStack weapon = items.create(type);
+        plugin.progression().purchase(player.getUniqueId(),type.id());
         boolean dropped = false;
 
         for (ItemStack leftover : player.getInventory().addItem(weapon).values()) {

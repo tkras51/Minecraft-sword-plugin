@@ -49,6 +49,52 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
 
+            case "cosmetics" -> {
+                if(!(sender instanceof Player player))return true;
+                for(String id:plugin.cosmetics().ids())sender.sendMessage(Text.parse("<aqua>"+id+" <gray>"+(plugin.progression().owns(player.getUniqueId(),id)?"Owned":"Locked")));
+                return true;
+            }
+            case "cosmetic" -> {
+                if(!sender.hasPermission("customweapons.admin")&&!sender.hasPermission("skiesweapons.admin"))return true;
+                if(args.length<3)return true;
+                Player target=Bukkit.getPlayerExact(args[2]);if(target==null)return true;
+                String id=args.length>3?args[3]:"";
+                switch(args[1]){
+                    case "grant","revoke" -> {if(plugin.cosmetics().ids().contains(id))plugin.progression().ownership(target.getUniqueId(),id,args[1].equals("grant"));}
+                    case "apply" -> Threads.runOn(plugin,target,()->plugin.cosmetics().apply(target,id));
+                    case "remove" -> Threads.runOn(plugin,target,()->plugin.cosmetics().remove(target));
+                }
+                return true;
+            }
+            case "cooldown" -> {
+                if(!sender.hasPermission("customweapons.admin")&&!sender.hasPermission("skiesweapons.admin"))return true;
+                if(args.length<3)return true;
+                Player target=Bukkit.getPlayerExact(args[2]);if(target==null)return true;
+                WeaponType filter=args.length>3?WeaponType.byId(args[3]):null;
+                if(args.length>3&&filter==null)return true;
+                if(args[1].equals("reset"))plugin.cooldowns().reset(target.getUniqueId(),filter==null?null:filter.id());
+                else if(args[1].equals("check"))for(WeaponType t:WeaponType.values())if(filter==null||filter==t)sender.sendMessage(Text.parse("<aqua>"+t.id()+": <white>"+plugin.cooldowns().remaining(target.getUniqueId(),t.id())+" ms"));
+                return true;
+            }
+            case "give" -> {
+                if(!sender.hasPermission("customweapons.give")&&!sender.hasPermission("skiesweapons.give"))return true;
+                if(args.length<3)return true;Player target=Bukkit.getPlayerExact(args[1]);WeaponType type=WeaponType.byId(args[2]);if(target==null||type==null)return true;
+                int amount=1;try{if(args.length>3)amount=Integer.parseInt(args[3]);}catch(NumberFormatException ex){return true;}
+                int count=Math.min(64,Math.max(1,amount));
+                Threads.runOn(plugin,target,()->{for(int i=0;i<count;i++)target.getInventory().addItem(items.create(type)).values().forEach(drop->target.getWorld().dropItemNaturally(target.getLocation(),drop));});
+                return true;
+            }
+            case "stats", "mastery", "collection", "leaderboard" -> {
+                if(!(sender instanceof Player player)){sender.sendMessage(Text.parse("<red>Player only."));return true;}
+                WeaponType filter=args.length>1?WeaponType.byId(args[1]):null;
+                for(WeaponType type:WeaponType.values()){
+                    if(filter!=null&&type!=filter)continue;
+                    var stats=plugin.progression().stats(player.getUniqueId(),type.id());
+                    sender.sendMessage(Text.parse(items.rawName(type)+" <gray>• <white>Level "+plugin.progression().level(player.getUniqueId(),type.id())+" <gray>| <aqua>"+stats.xp()+" XP <gray>| <green>"+stats.kills()+" kills <gray>| "+stats.assists()+" assists"));
+                    if(args[0].equalsIgnoreCase("leaderboard"))for(var row:plugin.progression().leaderboard(type.id()))sender.sendMessage(Text.parse("<gray>"+row.getKey().player()+" <white>"+row.getValue().kills()));
+                }
+                return true;
+            }
             case "reload" -> {
                 if (!sender.hasPermission("customweapons.reload")) {
                     sender.sendMessage(Text.message(plugin, "messages.no-permission",
@@ -220,7 +266,7 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
                 if (type.id().startsWith(prefix)) suggestions.add(type.id());
             }
 
-            for (String sub : List.of("list", "shop", "reload", "setprice")) {
+            for (String sub : List.of("list", "shop", "reload", "setprice", "stats", "mastery", "collection", "leaderboard", "give", "cooldown", "cosmetics", "cosmetic")) {
                 if (sub.startsWith(prefix)) suggestions.add(sub);
             }
 
