@@ -50,11 +50,16 @@ final class TemporaryIce implements Listener {
         if(entries.get(e.pos)!=e||restored.contains(e.pos)||!world.isChunkLoaded(e.pos.x>>4,e.pos.z>>4))return;
         Block block=world.getBlockAt(e.pos.x,e.pos.y,e.pos.z);
         // Never replace a different block placed by another system.
-        if(block.getType()==Material.FROSTED_ICE)block.setBlockData(Bukkit.createBlockData(e.original),false);
+        boolean hadIce=block.getType()==Material.FROSTED_ICE;
+        if(hadIce)block.setBlockData(Bukkit.createBlockData(e.original),false);
         // Keep the journal until a subsequent boot observes the restored block.
         // This covers a crash before Minecraft writes the restored chunk to disk.
-        if(e.expires==0&&block.getType()!=Material.FROSTED_ICE&&block.getBlockData().getAsString().equals(e.original)){
-            // Keep even recovery records for this boot, as the restored chunk may not be saved yet.
+        if(e.expires==0&&!hadIce){
+            // A loaded chunk no longer contains our frost. Retire the recovery record.
+            try(Connection c=connect();PreparedStatement p=c.prepareStatement("DELETE FROM ice WHERE world=? AND x=? AND y=? AND z=?")){
+                p.setString(1,e.pos.world.toString());p.setInt(2,e.pos.x);p.setInt(3,e.pos.y);p.setInt(4,e.pos.z);p.executeUpdate();
+                entries.remove(e.pos,e);return;
+            }catch(SQLException ex){plugin.getLogger().warning("Could not retire ice record: "+ex);}
         }
         restored.add(e.pos);
     }
@@ -72,7 +77,7 @@ final class TemporaryIce implements Listener {
             if(!Threads.owned(at)||!Threads.owned(actor)||!at.getWorld().isChunkLoaded(at.getBlockX()>>4,at.getBlockZ()>>4))continue;
             Block block=at.getBlock();if(block.getType()!=Material.WATER)block=block.getRelative(BlockFace.DOWN);
             if(!Threads.owned(block.getLocation())||block.getType()!=Material.WATER||!(block.getBlockData() instanceof Levelled water)||water.getLevel()!=0)continue;
-            if(!plugin.protection().worldGuard(actor,block.getLocation(),"BUILD")||!plugin.protection().worldGuard(actor,block.getLocation(),"PVP"))continue;
+            if(!plugin.protection().allowed(block.getLocation())||!plugin.protection().worldGuard(actor,block.getLocation(),"BUILD")||!plugin.protection().worldGuard(actor,block.getLocation(),"PVP"))continue;
             Position pos=position(block);if(entries.containsKey(pos)&&!restored.contains(pos))continue;
             Entry e=new Entry(pos,block.getBlockData().getAsString(),expires);
             if(!write(e))continue;

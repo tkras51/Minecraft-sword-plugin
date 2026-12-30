@@ -12,6 +12,17 @@ final class Protection {
     private final CustomWeapons plugin;
     private final AtomicBoolean warned=new AtomicBoolean();
     Protection(CustomWeapons plugin){this.plugin=plugin;}
+    boolean allowed(Location at){
+        for(java.util.Map<?,?> region:plugin.getConfig().getMapList("protected-regions")){
+            if(!at.getWorld().getName().equals(region.get("world")))continue;
+            try{
+                double x=at.getX(),y=at.getY(),z=at.getZ();
+                if(x>=num(region,"min-x")&&x<=num(region,"max-x")&&y>=num(region,"min-y")&&y<=num(region,"max-y")&&z>=num(region,"min-z")&&z<=num(region,"max-z"))return false;
+            }catch(RuntimeException ex){return false;}
+        }
+        return true;
+    }
+    private double num(java.util.Map<?,?> region,String key){return ((Number)region.get(key)).doubleValue();}
     boolean worldGuard(Player actor, Location location,String flag){
         var guard=Bukkit.getPluginManager().getPlugin("WorldGuard");
         if(guard==null)return true;

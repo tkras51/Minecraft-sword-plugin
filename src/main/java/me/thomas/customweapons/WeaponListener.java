@@ -427,17 +427,7 @@ public final class WeaponListener implements Listener {
         }
         return true;
     }
-    private boolean allowed(Location at) {
-        for (Map<?,?> region:plugin.getConfig().getMapList("protected-regions")) {
-            if(!at.getWorld().getName().equals(region.get("world")))continue;
-            try {
-                double x=at.getX(),y=at.getY(),z=at.getZ();
-                if(x>=num(region,"min-x")&&x<=num(region,"max-x")&&y>=num(region,"min-y")&&y<=num(region,"max-y")&&z>=num(region,"min-z")&&z<=num(region,"max-z"))return false;
-            }catch(RuntimeException ex){return false;}
-        }
-        return true;
-    }
-    private double num(Map<?,?> region,String key){return ((Number)region.get(key)).doubleValue();}
+    private boolean allowed(Location at){return plugin.protection().allowed(at);}
     private boolean eligible(Player actor,LivingEntity target,double radius){
         if(target.equals(actor)||!Threads.owned(target)||!Threads.owned(actor)||!allowed(actor.getLocation())||!allowed(target.getLocation())||!actor.getWorld().equals(target.getWorld()))return false;
         if(target instanceof Player other && (!plugin.protection().worldGuard(actor,actor.getLocation(),"PVP")||!plugin.protection().worldGuard(actor,target.getLocation(),"PVP")||!actor.canSee(other)||other.getGameMode()==GameMode.CREATIVE||other.getGameMode()==GameMode.SPECTATOR))return false;
