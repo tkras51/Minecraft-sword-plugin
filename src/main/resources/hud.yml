@@ -1,0 +1,39 @@
+enabled: true
+refresh-interval-ticks: 5
+inventory-reconciliation-ticks: 20
+display:
+  ordering: inventory
+  include-hotbar: true
+  include-main-inventory: true
+  include-offhand: true
+format:
+  cooldown-text: "<red><bold>%seconds%s</bold></red>"
+  separator: " <dark_gray>|</dark_gray> "
+  decimal-places: 0
+weapons:
+  flame:
+    ready: "<gradient:#ffab00:#ff3d00><bold>READY</bold></gradient>"
+  zeus:
+    ready: "<gradient:#fff59d:#f9a825><bold>READY</bold></gradient>"
+  chain:
+    ready: "<gradient:#84ffff:#2979ff><bold>READY</bold></gradient>"
+  lifesteal:
+    ready: "<gradient:#ff5252:#7b1fa2><bold>READY</bold></gradient>"
+  axe:
+    ready: "<gradient:#ffe082:#ef6c00><bold>READY</bold></gradient>"
+  warden:
+    ready: "<gradient:#64ffda:#004d40><bold>READY</bold></gradient>"
+  icebow:
+    ready: "<gradient:#e1f5fe:#4fc3f7><bold>READY</bold></gradient>"
+  dash:
+    ready: "<gradient:#64ffda:#00b8ff><bold>READY</bold></gradient>"
+  poison:
+    ready: "<gradient:#b2ff59:#388e3c><bold>READY</bold></gradient>"
+  teleport:
+    ready: "<gradient:#e040fb:#651fff><bold>READY</bold></gradient>"
+  shield:
+    ready: "<gradient:#b0bec5:#607d8b><bold>READY</bold></gradient>"
+  speed:
+    ready: "<gradient:#ffffff:#80cbc4><bold>READY</bold></gradient>"
+  explosivebow:
+    ready: "<gradient:#ff7043:#d50000><bold>READY</bold></gradient>"

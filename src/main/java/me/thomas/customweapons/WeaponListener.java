@@ -72,7 +72,7 @@ public final class WeaponListener implements Listener {
         Player target = nearestOtherPlayer(player, config("chain.radius", 10.0));
 
         if (target == null) {
-            player.sendActionBar(Component.text("No target in range", NamedTextColor.GRAY));
+            player.sendMessage(Component.text("No target in range", NamedTextColor.GRAY));
             return;
         }
 
@@ -299,10 +299,7 @@ public final class WeaponListener implements Listener {
         }
     }
 
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        cooldowns.forget(event.getPlayer());
-    }
+
 
     // ----------------------------------------------------------------- helpers
 

@@ -16,6 +16,8 @@ public final class CustomWeapons extends JavaPlugin {
     private Animations animations;
     private Economy economy;
     private ShopGui shop;
+    private Cooldowns cooldowns;
+    private WeaponHud hud;
 
     @Override
     public void onLoad() {
@@ -43,7 +45,11 @@ public final class CustomWeapons extends JavaPlugin {
         economy = Economy.hook(this);
         shop = new ShopGui(this, items, economy);
 
-        Cooldowns cooldowns = new Cooldowns();
+        try { cooldowns = new Cooldowns(getDataFolder().toPath().resolve("cooldowns.properties"), System::currentTimeMillis, getLogger()); }
+        catch (IOException ex) { throw new IllegalStateException("Cannot load cooldowns", ex); }
+        hud = new WeaponHud(this, items, cooldowns);
+        getServer().getPluginManager().registerEvents(hud, this);
+        Bukkit.getGlobalRegionScheduler().run(this, task -> Bukkit.getOnlinePlayers().forEach(hud::track));
 
         getServer().getPluginManager().registerEvents(
                 new WeaponListener(this, items, animations, cooldowns),
@@ -78,8 +84,12 @@ public final class CustomWeapons extends JavaPlugin {
         reloadConfig();
         economy = Economy.hook(this);
         shop.rebuild();
+        hud.reload();
     }
 
+    @Override public void onDisable() { if (cooldowns != null) cooldowns.close(); }
+    public Cooldowns cooldowns() { return cooldowns; }
+    public WeaponHud hud() { return hud; }
     public WeaponItems items() {
         return items;
     }
