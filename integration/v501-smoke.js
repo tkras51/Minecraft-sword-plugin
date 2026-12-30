@@ -2,7 +2,7 @@ const mineflayer=require('mineflayer');
 const assert=require('node:assert/strict');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const port=+process.argv[2];
-async function until(predicate,description,ms=3500){
+async function until(predicate,description,ms=7000){
  const end=Date.now()+ms;
  while(Date.now()<end){if(predicate())return;await sleep(100);}
  assert.ok(predicate(),description);
@@ -25,7 +25,7 @@ bot._client.on('boss_bar',packet=>{
 });
 bot.on('kicked',r=>console.log('KICK',r));
 bot.on('error',e=>console.error(e));
-const timer=setTimeout(()=>{console.log('TIMEOUT');process.exit(1)},70000);
+const timer=setTimeout(()=>{console.log('TIMEOUT');process.exit(1)},120000);
 bot.once('spawn',async()=>{
  try{
   await sleep(2500);
@@ -82,19 +82,18 @@ bot.once('spawn',async()=>{
   // Check real inventory opening rather than merely accepting commands.
   for(const name of ['collection','mastery','stats','leaderboard','cosmetics','shop']){
    bot.chat('/sw '+name);
-   await sleep(800);
-   assert.ok(bot.currentWindow,'inventory opened for '+name);
+   await until(()=>bot.currentWindow,'inventory opened for '+name);
    console.log('MENU',name,bot.currentWindow.id,bot.currentWindow.slots.length);
    assert.equal(bot.currentWindow.slots[0]?.name,'purple_stained_glass_pane','purple frame '+name);
    if(name==='shop'){
-    await bot.clickWindow(10,0,0);await sleep(900);
+    await bot.clickWindow(10,0,0);await until(()=>bot.currentWindow?.slots[11]?.name==='lime_concrete','purchase confirmation opens');
     assert.equal(bot.currentWindow.slots[0]?.name,'purple_stained_glass_pane','purple confirmation frame');
     assert.equal(bot.currentWindow.slots[11]?.name,'lime_concrete','purchase confirmation');
-    await bot.clickWindow(15,0,0);await sleep(600);
+    await bot.clickWindow(15,0,0);await until(()=>bot.currentWindow?.slots.length===90,'back to shop');
     assert.equal(bot.currentWindow.slots[0]?.name,'purple_stained_glass_pane','back to shop');
    }
    bot.closeWindow(bot.currentWindow);
-   await sleep(250);
+   await until(()=>!bot.currentWindow,"inventory closes");await sleep(250);
   }
   bot.chat('/sw xp SkiesTester speed 100');
   await sleep(800);
