@@ -69,7 +69,7 @@ public final class Progression implements Listener, AutoCloseable {
     }
     public void xp(UUID id,String weapon,long amount){if(amount<0)throw new IllegalArgumentException("negative XP");update(new Key(id,weapon),v->new Stats(v.kills,v.deaths,v.assists,v.damage,v.activations,v.hits,v.abilityKills,v.streak,v.best,Math.min(Long.MAX_VALUE-amount,v.xp)+amount,v.purchases));}
     public int level(UUID id,String weapon){return levelFor(stats(id,weapon).xp);}
-    private int levelFor(long value){int level=1;List<Integer> levels=plugin.getConfig().getIntegerList("mastery.thresholds");if(levels.isEmpty())levels=List.of(0,100,250,500,1000,1750,2750,4000,6000,10000);for(int i=1;i<levels.size();i++){if(value>=levels.get(i))level=i+1;else break;}return level;}
+    private int levelFor(long value){return MasteryRules.level(value,plugin.getConfig().getIntegerList("mastery.thresholds"));}
     public void purchase(UUID id,String weapon){update(new Key(id,weapon),v->new Stats(v.kills,v.deaths,v.assists,v.damage,v.activations,v.hits,v.abilityKills,v.streak,v.best,v.xp,v.purchases+1));}
     public void activation(UUID id,String weapon){update(new Key(id,weapon),v->new Stats(v.kills,v.deaths,v.assists,v.damage,v.activations+1,v.hits,v.abilityKills,v.streak,v.best,v.xp,v.purchases));}
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
@@ -105,13 +105,13 @@ public final class Progression implements Listener, AutoCloseable {
             update(assist.attacker,v->new Stats(v.kills,v.deaths,v.assists+1,v.damage,v.activations,v.hits,v.abilityKills,v.streak,v.best,addXp(v.xp,assistReward?Math.max(0,plugin.getConfig().getInt("mastery.assist-xp",15)):0),v.purchases));
         }
     }
-    private static long addXp(long xp,long reward){return Math.min(Long.MAX_VALUE-reward,xp)+reward;}
+    private static long addXp(long xp,long reward){return MasteryRules.addXp(xp,reward);}
     private boolean claimReward(UUID attacker, UUID victim, long now) {
         long interval=Math.max(0, plugin.getConfig().getLong("mastery.repeat-kill-seconds",180))*1000;
         synchronized(lock) {
-            String pair=attacker+"/"+victim;
+            String pair=MasteryRules.pair(attacker,victim);
             Long previous=lastKill.get(pair);
-            if(previous!=null && now-previous<interval)return false;
+            if(!MasteryRules.eligible(previous,now,interval))return false;
             lastKill.put(pair,now); rewardDirty.add(pair); return true;
         }
     }
