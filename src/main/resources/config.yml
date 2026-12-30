@@ -189,6 +189,19 @@ explosivebow:
   radius: 3
   damage: 6
   knockback: 1
+# Global target defaults; weapons.<id>.targets overrides each key.
+targets:
+  players: true
+  mobs: true
+  creative: false
+  spectator: false
+  armor-stands: false
+  villagers: false
+  tamed-pets: false
+  line-of-sight: true
+protection:
+  worldguard-safe-zones: true
+# Optional weapons.<id>.worlds.allow and worlds.deny lists (world names).
 protected-regions: []
 cooldown-reset-on-death: false
 

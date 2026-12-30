@@ -96,7 +96,7 @@ public final class WeaponListener implements Listener {
 
         // Never teleport someone into a wall either.
         if (!isSafeStand(destination)) return;
-        if (!allowed(destination) || !allowed(target.getLocation()) || !safePath(target.getLocation(),destination,false)) return;
+        if (!abilityAllowed(player,destination,WeaponType.CHAIN) || !allowed(target.getLocation()) || !safePath(target.getLocation(),destination,false)) return;
         if (cooldowns.blocked(player, WeaponType.CHAIN, items.cooldown(WeaponType.CHAIN))) return;
 
         Location hand = player.getEyeLocation().clone();
@@ -147,7 +147,7 @@ public final class WeaponListener implements Listener {
 
         for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
 
-            if (!(entity instanceof LivingEntity target) || !eligible(player,target,radius)) continue;
+            if (!(entity instanceof LivingEntity target) || !eligible(player,target,radius,WeaponType.AXE)) continue;
 
             Threads.runOn(plugin, target, () -> {
 
@@ -171,10 +171,9 @@ public final class WeaponListener implements Listener {
         if (secondary.get()!=null) return;
         if (!(event.getDamager() instanceof Player player)) return;
         if (!player.hasPermission("customweapons.use")) return;
-        if (!allowed(player.getLocation()) || !(event.getEntity() instanceof LivingEntity victim)
-                || !eligible(player,victim,10)) return;
-        if (event.getCause()!=EntityDamageEvent.DamageCause.ENTITY_ATTACK || event.getFinalDamage()<=0) return;
         WeaponType type=activeWeapon(player);
+        if(type!=WeaponType.ZEUS || !(event.getEntity() instanceof LivingEntity victim) || !eligible(player,victim,10,type))return;
+        if (event.getCause()!=EntityDamageEvent.DamageCause.ENTITY_ATTACK || event.getFinalDamage()<=0) return;
         if(type==WeaponType.ZEUS && plugin.getConfig().getBoolean("weapons.zeus.enabled",true) && random.nextInt(100)<plugin.getConfig().getInt("zeus.lightning-chance-percent",20)
                 && !cooldowns.blocked(player,type,items.cooldown(type))) {
             event.setDamage(event.getDamage()+config("zeus.bonus-damage",6));
@@ -187,7 +186,7 @@ public final class WeaponListener implements Listener {
     public void poisonHit(EntityDamageByEntityEvent event) {
         if (secondary.get()!=null || !(event.getDamager() instanceof Player player) || !(event.getEntity() instanceof LivingEntity target)
             || event.getFinalDamage()<=0 || event.getCause()!=EntityDamageEvent.DamageCause.ENTITY_ATTACK
-            ||activeWeapon(player)!=WeaponType.POISON || !plugin.getConfig().getBoolean("weapons.poison.enabled",true) || !eligible(player,target,10))return;
+            ||activeWeapon(player)!=WeaponType.POISON || !plugin.getConfig().getBoolean("weapons.poison.enabled",true) || !eligible(player,target,10,WeaponType.POISON))return;
         Long expiry=poison.remove(player.getUniqueId());
         if(expiry!=null&&expiry>System.currentTimeMillis()){
             target.addPotionEffect(new PotionEffect(PotionEffectType.POISON,(int)config("poison.duration-ticks",100),(int)config("poison.amplifier",0)));
@@ -228,7 +227,7 @@ public final class WeaponListener implements Listener {
         if (!player.isSneaking() || !player.hasPermission("customweapons.use")) return;
 
         WeaponType weapon = items.typeOf(event.getItem()).orElse(null);
-        if (weapon == null || !allowed(player.getLocation()) || !plugin.getConfig().getBoolean("weapons."+weapon.id()+".enabled",true)) return;
+        if (weapon == null || !abilityAllowed(player,player.getLocation(),weapon)) return;
 
         switch (weapon) {
             case FLAME -> flame(player);
@@ -268,7 +267,7 @@ public final class WeaponListener implements Listener {
         // getBow() is nullable, so it is passed straight to the tag lookup.
         WeaponType type=items.typeOf(event.getBow()).orElse(null);
         if(type!=null)event.getProjectile().getPersistentDataContainer().set(new NamespacedKey(plugin,"fired_weapon"),PersistentDataType.STRING,type.id());
-        if(type==null || !allowed(player.getLocation()) || !plugin.getConfig().getBoolean("weapons."+type.id()+".enabled",true)) return;
+        if(type==null || !abilityAllowed(player,player.getLocation(),type)) return;
         if(type==WeaponType.ICEBOW || type==WeaponType.EXPLOSIVEBOW){
             if(!cooldowns.blocked(player,type,items.cooldown(type))) event.getProjectile().getPersistentDataContainer().set(arrowKey,PersistentDataType.STRING,type.id());
             return;
@@ -288,7 +287,7 @@ public final class WeaponListener implements Listener {
 
         for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
 
-            if (!(entity instanceof LivingEntity target) || !eligible(player,target,radius)) continue;
+            if (!(entity instanceof LivingEntity target) || !eligible(player,target,radius,WeaponType.WARDEN)) continue;
 
             Vector delta=target.getEyeLocation().toVector().subtract(eye.toVector());
             double along=delta.dot(forward);
@@ -321,6 +320,8 @@ public final class WeaponListener implements Listener {
         double radius = explosive?config("explosivebow.radius",3):config("icebow.radius", 2.0);
         double damage = explosive?config("explosivebow.damage",6):config("icebow.damage", 6.0);
         int freeze = (int) config("icebow.freeze-ticks", 200.0);
+        WeaponType fired=explosive?WeaponType.EXPLOSIVEBOW:WeaponType.ICEBOW;
+        if(!abilityAllowed(player,impact,fired))return;
 
         if(explosive) {
             world.spawnParticle(Particle.EXPLOSION,impact,8,.7,.7,.7,0);
@@ -332,7 +333,7 @@ public final class WeaponListener implements Listener {
 
         for (Entity entity : world.getNearbyEntities(impact, radius, radius, radius)) {
 
-            if (!(entity instanceof LivingEntity target) || !eligible(player,target,128) || target.getLocation().distanceSquared(impact)>radius*radius) continue;
+            if (!(entity instanceof LivingEntity target) || !eligible(player,target,128,fired) || target.getLocation().distanceSquared(impact)>radius*radius) continue;
 
             Threads.runOn(plugin, target, () -> {
                 if (!damageAllowed(target,player,damage, explosive ? WeaponType.EXPLOSIVEBOW : WeaponType.ICEBOW)) return;
@@ -376,8 +377,7 @@ public final class WeaponListener implements Listener {
             if (!(entity instanceof Player other) || other.equals(player)) continue;
             if (!Threads.owned(other)) continue;
 
-            GameMode mode = other.getGameMode();
-            if (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR || !eligible(player,other,radius)) continue;
+            if (!eligible(player,other,radius,WeaponType.CHAIN)) continue;
 
             double distance = other.getLocation().distanceSquared(player.getLocation());
             if (distance < best) {
@@ -431,11 +431,31 @@ public final class WeaponListener implements Listener {
         return true;
     }
     private boolean allowed(Location at){return plugin.protection().allowed(at);}
-    private boolean eligible(Player actor,LivingEntity target,double radius){
-        if(target.equals(actor)||!Threads.owned(target)||!Threads.owned(actor)||!allowed(actor.getLocation())||!allowed(target.getLocation())||!actor.getWorld().equals(target.getWorld()))return false;
-        if(target instanceof Player other && (!plugin.protection().worldGuard(actor,actor.getLocation(),"PVP")||!plugin.protection().worldGuard(actor,target.getLocation(),"PVP")||!actor.canSee(other)||other.getGameMode()==GameMode.CREATIVE||other.getGameMode()==GameMode.SPECTATOR))return false;
-        if(target instanceof ArmorStand||target instanceof Villager||target instanceof Tameable pet&&pet.isTamed())return false;
-        return actor.getLocation().distanceSquared(target.getLocation())<=radius*radius&&actor.hasLineOfSight(target);
+    private boolean abilityAllowed(Player actor,Location at,WeaponType weapon){
+        if(!Threads.owned(actor)||!Threads.owned(at)||!allowed(at))return false;
+        String path="weapons."+weapon.id()+".";
+        if(!plugin.getConfig().getBoolean(path+"enabled",true))return false;
+        String world=at.getWorld().getName();
+        List<String> allow=plugin.getConfig().getStringList(path+"worlds.allow");
+        List<String> deny=plugin.getConfig().getStringList(path+"worlds.deny");
+        if(!allow.isEmpty()&&!allow.contains(world)||deny.contains(world))return false;
+        return !plugin.getConfig().getBoolean("protection.worldguard-safe-zones",true)||plugin.protection().worldGuard(actor,at,"PVP");
+    }
+    private boolean filter(WeaponType weapon,String key,boolean fallback){
+        return plugin.getConfig().getBoolean("weapons."+weapon.id()+".targets."+key,plugin.getConfig().getBoolean("targets."+key,fallback));
+    }
+    private boolean eligible(Player actor,LivingEntity target,double radius,WeaponType weapon){
+        if(target.equals(actor)||!Threads.owned(target)||!Threads.owned(actor)||!actor.getWorld().equals(target.getWorld())
+                ||!abilityAllowed(actor,actor.getLocation(),weapon)||!abilityAllowed(actor,target.getLocation(),weapon))return false;
+        if(target instanceof Player other){
+            if(!filter(weapon,"players",true)||!actor.canSee(other))return false;
+            if(other.getGameMode()==GameMode.CREATIVE&&!filter(weapon,"creative",false)||other.getGameMode()==GameMode.SPECTATOR&&!filter(weapon,"spectator",false))return false;
+        }else if(!filter(weapon,"mobs",true))return false;
+        if(target instanceof ArmorStand&&!filter(weapon,"armor-stands",false)
+                || target instanceof Villager&&!filter(weapon,"villagers",false)
+                || target instanceof Tameable pet&&pet.isTamed()&&!filter(weapon,"tamed-pets",false))return false;
+        return actor.getLocation().distanceSquared(target.getLocation())<=radius*radius
+                &&(!filter(weapon,"line-of-sight",true)||actor.hasLineOfSight(target));
     }
     private final ThreadLocal<DamageAttempt> secondary=new ThreadLocal<>();
     private static final class DamageAttempt { final LivingEntity target; EntityDamageByEntityEvent event; DamageAttempt(LivingEntity target){this.target=target;} }
@@ -448,8 +468,9 @@ public final class WeaponListener implements Listener {
         if(event.getDamager() instanceof Projectile projectile &&
             (projectile.getPersistentDataContainer().has(noBlockDamageKey,PersistentDataType.BYTE)
                 || projectile.getPersistentDataContainer().has(arrowKey,PersistentDataType.STRING))){
-            if(!allowed(event.getEntity().getLocation()) || !(projectile.getShooter() instanceof Player actor)
-                || !Threads.owned(actor) || !allowed(actor.getLocation()))event.setCancelled(true);
+            WeaponType type=WeaponType.byId(projectile.getPersistentDataContainer().get(new NamespacedKey(plugin,"fired_weapon"),PersistentDataType.STRING));
+            if(type==null||!(projectile.getShooter() instanceof Player actor)||!(event.getEntity() instanceof LivingEntity target)
+                ||!eligible(actor,target,128,type))event.setCancelled(true);
         }
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
@@ -457,7 +478,7 @@ public final class WeaponListener implements Listener {
         if(event.getCombuster().getPersistentDataContainer().has(noBlockDamageKey,PersistentDataType.BYTE))event.setCancelled(true);
     }
     private boolean damageAllowed(LivingEntity target,Player actor,double amount, WeaponType weapon){
-        if(amount<=0||!Threads.owned(actor)||!Threads.owned(target)||!allowed(target.getLocation())||!allowed(actor.getLocation())||target instanceof Player && (!plugin.protection().worldGuard(actor,actor.getLocation(),"PVP")||!plugin.protection().worldGuard(actor,target.getLocation(),"PVP")))return false;
+        if(amount<=0||!eligible(actor,target,128,weapon))return false;
         if(secondary.get()!=null)return false;
         DamageAttempt attempt=new DamageAttempt(target);
         secondary.set(attempt);
@@ -474,7 +495,7 @@ public final class WeaponListener implements Listener {
         Location last=null;
         for(double d=.25;d<=range;d+=.25){
             Location next=start.clone().add(direction.clone().multiply(d));
-            if(!isSafeStand(next))break;
+            if(!isSafeStand(next)||!abilityAllowed(player,next,type))break;
             last=next;
         }
         if(last==null||last.distanceSquared(start)<1)return;
