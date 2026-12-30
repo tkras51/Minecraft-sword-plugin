@@ -29,31 +29,29 @@ import java.util.Map;
  * modes are supported: {@code item} (pay in a material, no plugin needed), {@code vault}
  * (any Vault-compatible economy) and {@code free} (pure give-a-ways).</p>
  */
-public final class ShopGui implements InventoryHolder, Listener {
+public final class ShopGui implements Listener {
 
     private final CustomWeapons plugin;
     private final WeaponItems items;
-    private final Economy economy;
-    private final Map<Integer, WeaponType> slotWeapons = new HashMap<>();
-
-    private Inventory inventory;
-
+    private record Quote(WeaponType type,double price,String mode,String item) {}
+    private static final class Menu implements InventoryHolder {
+        final java.util.UUID viewer;
+        final Map<Integer,WeaponType> slots=new HashMap<>();
+        final Quote quote;
+        Inventory inventory;
+        boolean busy;
+        Menu(Player viewer,Quote quote){this.viewer=viewer.getUniqueId();this.quote=quote;}
+        public Inventory getInventory(){return inventory;}
+    }
     ShopGui(CustomWeapons plugin, WeaponItems items, Economy economy) {
-        this.plugin = plugin;
-        this.items = items;
-        this.economy = economy;
-        rebuild();
+        this.plugin=plugin; this.items=items;
     }
-
-    @Override
-    public Inventory getInventory() {
-        return inventory;
-    }
-
     // --------------------------------------------------------------- building
 
     /** Re-reads config.yml and rebuilds the inventory; also called after a reload. */
-    public void rebuild() {
+    public void rebuild() {}
+
+    private Menu build(Player viewer) {
 
         int rows = Math.max(1, Math.min(6, plugin.getConfig().getInt("shop.rows", 6)));
         int size = rows * 9;
@@ -61,8 +59,8 @@ public final class ShopGui implements InventoryHolder, Listener {
         String title = plugin.getConfig().getString("shop.title",
                 "<gradient:#6a11cb:#2575fc><bold>Weapon Shop</bold></gradient>");
 
-        inventory = Bukkit.createInventory(this, size, Text.item(title));
-        slotWeapons.clear();
+        Menu menu=new Menu(viewer,null);
+        Inventory inventory=menu.inventory=Bukkit.createInventory(menu,size,Text.item(title));
 
         ItemStack filler = filler();
         if (filler != null) {
@@ -85,8 +83,9 @@ public final class ShopGui implements InventoryHolder, Listener {
             }
 
             inventory.setItem(slot, display(type));
-            slotWeapons.put(slot, type);
+            menu.slots.put(slot, type);
         }
+        return menu;
     }
 
     private ItemStack display(WeaponType type) {
@@ -160,8 +159,7 @@ public final class ShopGui implements InventoryHolder, Listener {
         }
 
         // Rebuilt on every open so /weapon reload takes effect without a restart.
-        rebuild();
-        player.openInventory(inventory);
+        player.openInventory(build(player).inventory);
 
         if (plugin.getConfig().getBoolean("sounds.enabled", true)) {
             player.playSound(player.getLocation(), Sound.BLOCK_ENDER_CHEST_OPEN, SoundCategory.PLAYERS, 0.7f, 1.5f);
@@ -173,31 +171,55 @@ public final class ShopGui implements InventoryHolder, Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onClick(InventoryClickEvent event) {
 
-        if (!(event.getView().getTopInventory().getHolder() instanceof ShopGui shop)) return;
-
-        // Nothing in a shop menu is ever movable, including the player's own inventory.
+        if (!(event.getView().getTopInventory().getHolder() instanceof Menu menu)) return;
         event.setCancelled(true);
-
-        if (!(event.getWhoClicked() instanceof Player player)) return;
-        if (event.getClickedInventory() == null) return;
-        if (event.getRawSlot() >= event.getView().getTopInventory().getSize()) return;
-
-        WeaponType type = shop.slotWeapons.get(event.getRawSlot());
-        if (type == null) return;
-
-        purchase(player, type);
+        if (!(event.getWhoClicked() instanceof Player player) || !menu.viewer.equals(player.getUniqueId())
+            || event.getClick()!=org.bukkit.event.inventory.ClickType.LEFT || event.getRawSlot()<0
+            || event.getRawSlot()>=menu.inventory.getSize() || menu.busy) return;
+        int slot=event.getRawSlot();
+        if(menu.quote==null && !menu.slots.containsKey(slot)) return;
+        if(menu.quote!=null && slot!=11 && slot!=15) return;
+        menu.busy=true;
+        player.getScheduler().run(plugin,task->{
+            if(player.getOpenInventory().getTopInventory()!=menu.inventory)return;
+            if(menu.quote==null) {
+                WeaponType type=menu.slots.get(slot);
+                Menu confirm=new Menu(player,new Quote(type,price(type),currencyMode(),currencyItemName()));
+                confirm.inventory=Bukkit.createInventory(confirm,27,Text.item("<dark_aqua>Confirm purchase"));
+                confirm.inventory.setItem(13,display(type));
+                confirm.inventory.setItem(11,button(Material.LIME_CONCRETE,"<green>Confirm"));
+                confirm.inventory.setItem(15,button(Material.RED_CONCRETE,"<red>Back"));
+                player.openInventory(confirm.inventory);
+            } else if(slot==15) open(player);
+            else {
+                Quote q=menu.quote;
+                if(q.price!=price(q.type)||!q.mode.equals(currencyMode())||!q.item.equals(currencyItemName())) {
+                    player.sendMessage(Text.parse("<red>Price or currency changed. Please review the new price.")); open(player); return;
+                }
+                purchase(player,q.type);
+                if(!plugin.getConfig().getBoolean("shop.close-on-buy",false)) open(player);
+                else if(player.getOpenInventory().getTopInventory()==menu.inventory)player.closeInventory();
+            }
+        },null);
     }
-
+    private ItemStack button(Material material,String name){
+        ItemStack item=new ItemStack(material); ItemMeta meta=item.getItemMeta();meta.displayName(Text.item(name));item.setItemMeta(meta);return item;
+    }
+    private double price(WeaponType type){return plugin.getConfig().getDouble("shop.items."+type.id()+".price",96);}
     @EventHandler
     public void onDrag(InventoryDragEvent event) {
-        if (event.getView().getTopInventory().getHolder() instanceof ShopGui) event.setCancelled(true);
+        if (event.getView().getTopInventory().getHolder() instanceof Menu) event.setCancelled(true);
     }
 
     // -------------------------------------------------------------- purchasing
 
     private void purchase(Player player, WeaponType type) {
 
-        double price = Math.max(0, plugin.getConfig().getDouble("shop.items." + type.id() + ".price", 0));
+        double price = price(type);
+        if (!plugin.getConfig().getBoolean("shop.enabled",true)
+            || !plugin.getConfig().getBoolean("shop.items."+type.id()+".enabled",true)
+            || plugin.getConfig().getBoolean("shop.require-permission",false)&&!player.hasPermission("customweapons.shop")
+            || !Double.isFinite(price)||price<0||price>Integer.MAX_VALUE) { deny(player,type); return; }
         String mode = currencyMode();
 
         String permission = plugin.getConfig().getString("shop.items." + type.id() + ".permission", "");
@@ -241,7 +263,7 @@ public final class ShopGui implements InventoryHolder, Listener {
     private boolean charge(Player player, WeaponType type, double price, String mode) {
 
         if (mode.equals("vault")) {
-
+            Economy economy=Economy.hook(plugin);
             if (economy == null || !economy.available()) {
                 player.sendMessage(Text.message(plugin, "messages.no-economy",
                         "%prefix%<red>No Vault economy is installed, so the shop cannot charge for weapons."));
@@ -257,6 +279,7 @@ public final class ShopGui implements InventoryHolder, Listener {
             return true;
         }
 
+        if(!mode.equals("item")) { deny(player,type); return false; }
         Material currency = Material.matchMaterial(currencyItemName());
 
         if (currency == null || currency.isAir()) {
@@ -292,8 +315,8 @@ public final class ShopGui implements InventoryHolder, Listener {
 
     private int count(Player player, Material material) {
         int total = 0;
-        for (ItemStack stack : player.getInventory().getContents()) {
-            if (stack != null && stack.getType() == material) total += stack.getAmount();
+        for (ItemStack stack : player.getInventory().getStorageContents()) {
+            if (stack != null && stack.isSimilar(new ItemStack(material))) total += stack.getAmount();
         }
         return total;
     }
@@ -302,18 +325,16 @@ public final class ShopGui implements InventoryHolder, Listener {
 
         int remaining = amount;
 
-        for (ItemStack stack : player.getInventory().getContents()) {
-
-            if (remaining <= 0) break;
-            if (stack == null || stack.getType() != material) continue;
-
-            int taken = Math.min(stack.getAmount(), remaining);
-            stack.setAmount(stack.getAmount() - taken);
-            remaining -= taken;
+        ItemStack[] contents=player.getInventory().getStorageContents();
+        for(int i=0;i<contents.length&&remaining>0;i++){
+            ItemStack stack=contents[i];
+            if(stack==null||!stack.isSimilar(new ItemStack(material)))continue;
+            int taken=Math.min(stack.getAmount(),remaining);
+            if(taken==stack.getAmount())contents[i]=null;
+            else stack.setAmount(stack.getAmount()-taken);
+            remaining-=taken;
         }
-
-        // The inventory snapshot is not always live, so it is written back explicitly.
-        player.updateInventory();
+        player.getInventory().setStorageContents(contents);
     }
 
     // --------------------------------------------------------------- currency
@@ -329,10 +350,11 @@ public final class ShopGui implements InventoryHolder, Listener {
     /** Human-readable price for lore and chat, e.g. "64x Diamond" or "$500". */
     private String priceLabel(WeaponType type) {
 
-        double price = plugin.getConfig().getDouble("shop.items." + type.id() + ".price", 0);
+        double price = price(type);
         String mode = currencyMode();
 
-        if (price <= 0 || mode.equals("free")) {
+        if (!Double.isFinite(price)||price<0||price>Integer.MAX_VALUE) return "<red>Invalid price";
+        if (price == 0 || mode.equals("free")) {
             return plugin.getConfig().getString("shop.free-label", "<green>Free</green>");
         }
 

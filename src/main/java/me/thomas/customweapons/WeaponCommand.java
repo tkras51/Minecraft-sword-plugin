@@ -31,6 +31,7 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 
+        if(!sender.hasPermission("customweapons.command")&&!sender.hasPermission("skiesweapons.command")){sender.sendMessage(Text.message(plugin,"messages.no-permission","<red>No permission."));return true;}
         if (args.length == 0 || args[0].equalsIgnoreCase("list")) {
             list(sender);
             return true;
@@ -56,7 +57,7 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
                 }
                 plugin.reload();
                 sender.sendMessage(Text.message(plugin, "messages.reloaded",
-                        "%prefix%<green>CustomWeapons configuration reloaded."));
+                        "%prefix%<green>SkiesWeapons configuration reloaded."));
                 return true;
             }
 
@@ -141,14 +142,19 @@ public final class WeaponCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        if (price < 0) {
-            sender.sendMessage(Component.text("Price cannot be negative.", NamedTextColor.RED));
+        if (!Double.isFinite(price) || price < 0 || price > Integer.MAX_VALUE) {
+            sender.sendMessage(Component.text("Price must be finite, nonnegative and within the supported range.", NamedTextColor.RED));
             return true;
         }
 
-        plugin.getConfig().set("shop.items." + type.id() + ".price", price);
-        plugin.saveConfig();
-        shop.rebuild();
+        synchronized(plugin) {
+            java.io.File file=new java.io.File(plugin.getDataFolder(),"config.yml");
+            var disk=new org.bukkit.configuration.file.YamlConfiguration();
+            try {
+                disk.load(file); disk.set("shop.items."+type.id()+".price",price);
+                disk.save(file); plugin.reload();
+            } catch (Exception ex){sender.sendMessage(Text.parse("<red>Unable to update config.yml: "+ex.getMessage()));return true;}
+        }
 
         String formatted = price == Math.rint(price) ? String.valueOf((long) price) : String.valueOf(price);
 
