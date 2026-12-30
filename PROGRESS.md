@@ -28,3 +28,14 @@
 - [ ] Runtime independent activation: bot smoke failed the two-countdown assertion on both, under investigation.
 - [ ] Latest server runtime matrix, protection/economy integrations and complete end-to-end test coverage.
 - [ ] Full release readiness. Do not merge or deploy to production until remaining requirements and smoke tests pass.
+
+## 5.0 development checkpoint
+- [x] Version bumped to 5.0.0 on dedicated branch; existing IDs and data retained.
+- [x] Reproduced failed live input: event diagnostic showed correct weapons/permission but server saw sneaking=false.
+- [x] Paper diagnostic rerun with legacy crouch packet: server saw sneaking=true, Speed + Shield activated and simultaneously counted down. No gameplay trigger weakened.
+- [x] Added explicit secondary ability source, Zeus attribution and per-attacker repeat-victim mastery reward records.
+- [x] Implemented collection/mastery/stats/leaderboard/cosmetic inventories, shop pagination and mastery requirement, PlaceholderAPI expansion, mastery level event and XP command.
+- [x] Implemented experimental journaled source-water frost and WorldGuard flag bridge; disabled frost by default.
+- [x] Java 21 clean package, 12 tests passed (including new attribution context and mastery rule regression tests).
+- [ ] Full live kill/assist, all combinations, genuine cross-region Folia combat, crash-safe ice, protection/Vault/anti-cheat verification.
+- [ ] Full ownership ledger, persistent cosmetic selection, matching Frostbound pack, full SkiesCore consumer, permission expansion, screenshot review and production release.

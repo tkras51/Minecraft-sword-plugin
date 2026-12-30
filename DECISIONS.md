@@ -15,3 +15,8 @@
 ## 5.0 development
 - Continue on a dedicated branch from the 4.0 checkpoint; keep the SkiesWeapons plugin identity, canonical IDs, and database schemas backward compatible.
 - Diagnose real right-click activation before making claims about live ability combinations.
+- Progression rewards use an independent attacker/victim pair across all weapon IDs and persist the last awarded timestamp. Statistics still count repeat kills; only XP is suppressed. Periodic writes can lose a short window during hard crashes.
+- GUI layouts use server-side inventories; cosmetic preview items have weapon identity removed. Collection currently shows shop purchase history, not a complete ownership ledger.
+- Keep temporary ice opt-in and source-water-only until hard crash and protection integration tests pass. Journal writes are synchronous and limited to nine candidate blocks per shot; this is a conservative experimental implementation, not yet a performance-tested production solution.
+- Use official WorldGuard region query shape and optional PlaceholderAPI expansion. Do not introduce blanket anti-cheat bypasses. Cross-region combat remains fail-closed until a safe and tested handoff is implemented.
+- Frostbound model IDs remain disabled without a matching pack; no visual quality claims without user screenshots.
