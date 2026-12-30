@@ -18,6 +18,7 @@ const timer=setTimeout(()=>{console.log('TIMEOUT');process.exit(1)},70000);
 bot.once('spawn',async()=>{
  try{
   await sleep(2500);
+  bot.chat('/sw cooldown reset SkiesTester');await sleep(350);
   bot.chat('/clear SkiesTester');await sleep(600);
   for(const item of ['dash','chain','speed','shield']){bot.chat('/sw give SkiesTester '+item);await sleep(350)}
   await sleep(2000);
@@ -44,6 +45,17 @@ bot.once('spawn',async()=>{
   await activate(swords[2]);await activate(swords[3]);bot.setControlState('sneak',false);bot._client.write('entity_action',{entityId:bot.entity.id,actionId:'stop_sneaking',jumpBoost:0});
   console.log('after abilities',bars.slice(-6));
   assert.ok(bars.some(x=>(x.match(/\d+s/g)||[]).length>=2),'two independent countdowns visible');
+  // Check real inventory opening rather than merely accepting commands.
+  for(const name of ['collection','mastery','stats','leaderboard','cosmetics','shop']){
+   bot.chat('/sw '+name);
+   await sleep(800);
+   assert.ok(bot.currentWindow,'inventory opened for '+name);
+   console.log('MENU',name,bot.currentWindow.id,bot.currentWindow.slots.length);
+   bot.closeWindow(bot.currentWindow);
+   await sleep(250);
+  }
+  bot.chat('/sw xp SkiesTester speed 100');
+  await sleep(800);
   console.log('SMOKE PASS',port);clearTimeout(timer);bot.quit();process.exit(0);
  }catch(e){console.error('SMOKE FAIL',e);clearTimeout(timer);bot.quit();process.exit(1);}
 });
