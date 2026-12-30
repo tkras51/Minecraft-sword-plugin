@@ -35,3 +35,12 @@ Four JUnit tests passed on the intermediate build: independent canonical timers 
 - 5.0 JAR SHA-256: 1be67ad83d62e815ae52089fac0a6cf2fa43e033ec323a21278afd58bb3ced1d.
 - UNVERIFIED: actual WorldGuard/anti-cheat integration, complete cross-region combat, frost restoration during abrupt process death, kill/assist attribution, reward events, cosmetic selection, shop purchase transaction/pagination clicks, resource pack visuals, Folia 26.x and Paper 26.x.
 - Manual: verify every combat ability against hostile and protected targets, kill/assist stats with weapon swaps, repeat-victim XP across restart, mastery rewards/events, shop navigation/confirmation and denied purchases, ice journal after crash, Frostbound model preview/application/removal. Send screenshots of the six inventories and action bar before approving visuals.
+
+## 5.0.1 executed results
+- Java 21 Maven clean package succeeded; subsequently all 14 unit tests passed (0 failures/errors/skips). Added horizontal direction and all-13 HUD overflow tests.
+- Paper and Folia 1.21.4: observed three concurrent independent cooldowns and vertical-look Dash moving horizontally in early smoke runs. The earlier Paper Dash assertion expected literal whitespace omitted by the bot text decoder; raw labelled countdown and displacement were present.
+- Final 5.0.1 Folia JAR: observed Speed/Shield/Dash cooldowns, Dash at exact vertical pitch, automatic two-bossbar overflow with five weapons, explicit actionbar/bossbar mode switches, and return to auto. Collection/mastery purple frame inventory packets were observed; stats opening was observed. Container-open and container-content packets can arrive separately, so the harness now waits for the actual purple frame item.
+- The first parallel final smoke had a Paper ambient slime death and Folia startup scheduling delays; these runs did not pass all assertions. Subsequent tests isolate incoming mob damage to avoid interrupting this non-combat UI suite.
+- Both databases contained persisted discovered weapon IDs and cached player name after shutdown.
+- Final JAR SHA-256: 01ee131e5a05d876b4b50146b2e8bd915b3aa557a3db1190e5e2d71e7046ce67.
+- Full cross-region combat, all ability combinations, real WorldGuard/anti-cheat/Vault runtime integration, crash-safe frost, complete kill/assist attribution and newer server compatibility remain UNVERIFIED. No rendered in-game screenshot review has been performed.

@@ -49,5 +49,5 @@
 - [x] Purple shared menu frame, titles, navigational controls and purchase confirmation, mastery progress bars.
 - [x] Per-weapon world and target rules, Warden tick-level shot deduplication, Zeus accepted-damage cooldown, cooldown chat suppression.
 - [x] Persisted discovered weapons and player names, streak reset, assist eligibility and master level-up notification.
-- [x] Java 21 Maven clean package passed 13 unit tests.
+- [x] Java 21 Maven clean package passed 13 unit tests; follow-up grouped HUD test gives 14 passing tests.
 - [ ] Full combat, real cross-region combat, third-party protection, anti-cheat, Vault and hard-crash tests; screenshot review.
