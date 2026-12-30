@@ -8,6 +8,11 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
@@ -37,6 +42,10 @@ public final class WeaponListener implements Listener {
     private final Animations animations;
     private final Cooldowns cooldowns;
     private final NamespacedKey noBlockDamageKey;
+    private final NamespacedKey arrowKey;
+    private record Shield(long end, double remaining) {}
+    private final Map<UUID, Shield> shields = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> poison = new ConcurrentHashMap<>();
     private final Random random = new Random();
 
     WeaponListener(CustomWeapons plugin, WeaponItems items, Animations animations, Cooldowns cooldowns) {
@@ -45,6 +54,7 @@ public final class WeaponListener implements Listener {
         this.animations = animations;
         this.cooldowns = cooldowns;
         this.noBlockDamageKey = new NamespacedKey(plugin, "no_block_damage");
+        this.arrowKey = new NamespacedKey(plugin, "ability_arrow");
     }
 
     // ---------------------------------------------------------------- abilities
@@ -67,8 +77,6 @@ public final class WeaponListener implements Listener {
     /** Chain Sword: pulls the nearest player in range to just in front of the caster. */
     private void chain(Player player) {
 
-        if (cooldowns.blocked(player, WeaponType.CHAIN, items.cooldown(WeaponType.CHAIN))) return;
-
         Player target = nearestOtherPlayer(player, config("chain.radius", 10.0));
 
         if (target == null) {
@@ -85,7 +93,9 @@ public final class WeaponListener implements Listener {
                 : player.getLocation().add(facing.normalize().multiply(config("chain.pull-distance", 2.0)));
 
         // Never teleport someone into a wall either.
-        if (!isSafeStand(destination)) destination = player.getLocation();
+        if (!isSafeStand(destination)) return;
+        if (!allowed(destination) || !allowed(target.getLocation())) return;
+        if (cooldowns.blocked(player, WeaponType.CHAIN, items.cooldown(WeaponType.CHAIN))) return;
 
         Location hand = player.getEyeLocation().clone();
         Location landing = destination.clone();
@@ -97,11 +107,12 @@ public final class WeaponListener implements Listener {
 
             animations.chainPull(hand, target.getLocation());
 
-            target.teleportAsync(landing).thenRun(() ->
+            if (!damageAllowed(target, player, damage)) return;
+            target.teleportAsync(landing).thenAccept(success -> { if (!success) return;
                     target.getScheduler().run(plugin, task -> {
                         target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, slowness, 1));
-                        target.damage(damage);
-                    }, null));
+
+                    }, null); });
         });
     }
 
@@ -134,10 +145,11 @@ public final class WeaponListener implements Listener {
 
         for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
 
-            if (!(entity instanceof LivingEntity target) || target.equals(player)) continue;
+            if (!(entity instanceof LivingEntity target) || !eligible(player,target,radius)) continue;
 
             Threads.runOn(plugin, target, () -> {
 
+                if (!damageAllowed(target, player, damage)) return;
                 Vector push = target.getLocation().toVector().subtract(origin.toVector());
 
                 // normalize() on a zero-length vector produces NaN, which setVelocity rejects.
@@ -145,7 +157,6 @@ public final class WeaponListener implements Listener {
                     target.setVelocity(push.normalize().multiply(knockback).setY(0.4));
                 }
 
-                target.damage(damage);
             });
         }
     }
@@ -155,24 +166,45 @@ public final class WeaponListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent event) {
 
+        if (Boolean.TRUE.equals(secondary.get())) return;
         if (!(event.getDamager() instanceof Player player)) return;
         if (!player.hasPermission("customweapons.use")) return;
-        if (activeWeapon(player) != WeaponType.ZEUS) return;
-        if (!(event.getEntity() instanceof LivingEntity victim)) return;
-
-        int chance = plugin.getConfig().getInt("zeus.lightning-chance-percent", 20);
-        if (random.nextInt(100) >= chance) return;
-
-        double bonus = config("zeus.bonus-damage", 6.0);
-
-        Threads.runOn(plugin, victim, () -> {
-
-            // Effect-only lightning: same look and sound, but no fire and no terrain damage.
-            victim.getWorld().strikeLightningEffect(victim.getLocation());
+        if (!allowed(player.getLocation()) || !(event.getEntity() instanceof LivingEntity victim)
+                || !eligible(player,victim,10)) return;
+        if (event.getCause()!=EntityDamageEvent.DamageCause.ENTITY_ATTACK || event.getFinalDamage()<=0) return;
+        WeaponType type=activeWeapon(player);
+        if(type==WeaponType.ZEUS && random.nextInt(100)<plugin.getConfig().getInt("zeus.lightning-chance-percent",20)
+                && !cooldowns.blocked(player,type,items.cooldown(type))) {
+            event.setDamage(event.getDamage()+config("zeus.bonus-damage",6));
             animations.zeusStrike(victim.getLocation());
-            victim.damage(bonus);
+        }
+    }
+
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void poisonHit(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Player player) || !(event.getEntity() instanceof LivingEntity target)
+            || event.getFinalDamage()<=0 || event.getCause()!=EntityDamageEvent.DamageCause.ENTITY_ATTACK
+            ||activeWeapon(player)!=WeaponType.POISON || !eligible(player,target,10))return;
+        Long expiry=poison.remove(player.getUniqueId());
+        if(expiry!=null&&expiry>System.currentTimeMillis()){
+            target.addPotionEffect(new PotionEffect(PotionEffectType.POISON,(int)config("poison.duration-ticks",100),(int)config("poison.amplifier",0)));
+            target.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,target.getLocation().add(0,1,0),12,.4,.5,.4,0);
+        }
+    }
+
+    @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true)
+    public void shieldDamage(EntityDamageEvent event) {
+        if(!(event.getEntity() instanceof Player player))return;
+        UUID id=player.getUniqueId();
+        shields.computeIfPresent(id,(k,v)->{
+            if(v.end<System.currentTimeMillis()||v.remaining<=0)return null;
+            double absorb=Math.min(v.remaining,event.getDamage()*Math.max(0,Math.min(1,config("shield.reduction",.35))));
+            event.setDamage(Math.max(0,event.getDamage()-absorb));
+            return new Shield(v.end,v.remaining-absorb);
         });
     }
+    @EventHandler public void cleanup(PlayerQuitEvent e){shields.remove(e.getPlayer().getUniqueId());poison.remove(e.getPlayer().getUniqueId());}
+    @EventHandler public void death(PlayerDeathEvent e){shields.remove(e.getEntity().getUniqueId());poison.remove(e.getEntity().getUniqueId()); if(plugin.getConfig().getBoolean("cooldown-reset-on-death",false))cooldowns.reset(e.getEntity().getUniqueId(),null);}
 
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
@@ -189,13 +221,31 @@ public final class WeaponListener implements Listener {
         if (!player.isSneaking() || !player.hasPermission("customweapons.use")) return;
 
         WeaponType weapon = activeWeapon(player);
-        if (weapon == null) return;
+        if (weapon == null || !allowed(player.getLocation()) || !plugin.getConfig().getBoolean("weapons."+weapon.id()+".enabled",true)) return;
 
         switch (weapon) {
             case FLAME -> flame(player);
             case CHAIN -> chain(player);
             case LIFESTEAL -> lifesteal(player);
             case AXE -> shockwave(player);
+            case DASH, TELEPORT -> move(player,weapon);
+            case SPEED -> {
+                if (cooldowns.blocked(player, weapon, items.cooldown(weapon))) return;
+                player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,(int)config("speed.duration-ticks",120),(int)config("speed.amplifier",1)));
+                cue(player,Particle.CLOUD,Sound.ENTITY_BREEZE_WIND_BURST);
+            }
+            case SHIELD -> {
+                if(shields.getOrDefault(player.getUniqueId(),new Shield(0,0)).end>System.currentTimeMillis()) return;
+                if (cooldowns.blocked(player, weapon, items.cooldown(weapon))) return;
+                shields.put(player.getUniqueId(),new Shield(System.currentTimeMillis()+(long)config("shield.duration-ticks",100)*50,(double)config("shield.max-absorbed",12)));
+                cue(player,Particle.ENCHANT,Sound.ITEM_SHIELD_BLOCK);
+            }
+            case POISON -> {
+                if(poison.getOrDefault(player.getUniqueId(),0L)>System.currentTimeMillis())return;
+                if (cooldowns.blocked(player, weapon, items.cooldown(weapon))) return;
+                poison.put(player.getUniqueId(),System.currentTimeMillis()+(long)config("poison.prepare-ticks",100)*50);
+                cue(player,Particle.HAPPY_VILLAGER,Sound.ENTITY_WITCH_DRINK);
+            }
             default -> {
                 // ZEUS, WARDEN and ICEBOW are triggered by other events.
             }
@@ -209,10 +259,15 @@ public final class WeaponListener implements Listener {
         if (!player.hasPermission("customweapons.use")) return;
 
         // getBow() is nullable, so it is passed straight to the tag lookup.
-        if (items.typeOf(event.getBow()).orElse(null) != WeaponType.WARDEN) return;
+        WeaponType type=items.typeOf(event.getBow()).orElse(null);
+        if(type==null || !allowed(player.getLocation()) || !plugin.getConfig().getBoolean("weapons."+type.id()+".enabled",true)) return;
+        if(type==WeaponType.ICEBOW || type==WeaponType.EXPLOSIVEBOW){
+            if(!cooldowns.blocked(player,type,items.cooldown(type))) event.getProjectile().getPersistentDataContainer().set(arrowKey,PersistentDataType.STRING,type.id());
+            return;
+        }
+        if(type!=WeaponType.WARDEN)return;
 
         if (cooldowns.blocked(player, WeaponType.WARDEN, items.cooldown(WeaponType.WARDEN))) {
-            event.setCancelled(true);
             return;
         }
 
@@ -224,10 +279,10 @@ public final class WeaponListener implements Listener {
 
         for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
 
-            if (!(entity instanceof LivingEntity target) || target.equals(player)) continue;
+            if (!(entity instanceof LivingEntity target) || !eligible(player,target,radius)) continue;
 
             Threads.runOn(plugin, target, () -> {
-                target.damage(damage);
+                if (!damageAllowed(target,player,damage)) return;
                 target.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, duration, 1));
                 target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, duration, 1));
             });
@@ -241,28 +296,35 @@ public final class WeaponListener implements Listener {
         if (!(event.getEntity() instanceof Arrow arrow)) return;
         if (!(arrow.getShooter() instanceof Player player)) return;
         if (!player.hasPermission("customweapons.use")) return;
-        if (!holdsIceBow(player)) return;
-
-        if (cooldowns.blocked(player, WeaponType.ICEBOW, items.cooldown(WeaponType.ICEBOW))) return;
+        String tag=arrow.getPersistentDataContainer().get(arrowKey,PersistentDataType.STRING);
+        if(tag==null)return;
+        arrow.getPersistentDataContainer().remove(arrowKey);
+        if(!allowed(arrow.getLocation()))return;
+        boolean explosive=tag.equals("explosivebow");
+        if(!explosive&&!tag.equals("icebow")) return;
 
         Location impact = arrow.getLocation().clone();
         World world = impact.getWorld();
-        double radius = config("icebow.radius", 2.0);
-        double damage = config("icebow.damage", 6.0);
+        double radius = explosive?config("explosivebow.radius",3):config("icebow.radius", 2.0);
+        double damage = explosive?config("explosivebow.damage",6):config("icebow.damage", 6.0);
         int freeze = (int) config("icebow.freeze-ticks", 200.0);
 
-        animations.frostBurst(impact, radius);
+        if(explosive) {
+            world.spawnParticle(Particle.EXPLOSION,impact,8,.7,.7,.7,0);
+            world.playSound(impact,Sound.ENTITY_GENERIC_EXPLODE,1,1);
+        } else animations.frostBurst(impact, radius);
 
         // Block edits belong to the impact's region, not necessarily the arrow's thread.
-        Threads.runAt(plugin, impact, () -> freezeBlocks(impact, radius));
+        // Frost is visual-only until crash-safe and protection-aware block restoration is available.
 
         for (Entity entity : world.getNearbyEntities(impact, radius, radius, radius)) {
 
-            if (!(entity instanceof LivingEntity target) || target.equals(player)) continue;
+            if (!(entity instanceof LivingEntity target) || !eligible(player,target,radius)) continue;
 
             Threads.runOn(plugin, target, () -> {
-                target.damage(damage);
-                target.setFreezeTicks(freeze);
+                if (!damageAllowed(target,player,damage)) return;
+                if(!explosive) target.setFreezeTicks(freeze);
+                else { Vector push=target.getLocation().toVector().subtract(impact.toVector()); if(push.lengthSquared()>.01) target.setVelocity(push.normalize().multiply(config("explosivebow.knockback",1)).setY(.35)); }
             });
         }
     }
@@ -324,7 +386,7 @@ public final class WeaponListener implements Listener {
             if (!Threads.owned(other)) continue;
 
             GameMode mode = other.getGameMode();
-            if (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) continue;
+            if (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR || !eligible(player,other,radius)) continue;
 
             double distance = other.getLocation().distanceSquared(player.getLocation());
             if (distance < best) {
@@ -337,10 +399,67 @@ public final class WeaponListener implements Listener {
     }
 
     private boolean isSafeStand(Location location) {
-        return location.getBlock().isPassable()
-                && location.getBlock().getRelative(BlockFace.UP).isPassable();
+        if(!Threads.owned(location) || !allowed(location))return false;
+        Block feet=location.getBlock(), head=feet.getRelative(BlockFace.UP), floor=feet.getRelative(BlockFace.DOWN);
+        return feet.isPassable() && head.isPassable() && !feet.isLiquid() && !head.isLiquid()
+            && floor.getType().isSolid() && !Set.of(Material.MAGMA_BLOCK,Material.CAMPFIRE,Material.SOUL_CAMPFIRE,Material.CACTUS).contains(floor.getType());
     }
 
+    private boolean allowed(Location at) {
+        for (Map<?,?> region:plugin.getConfig().getMapList("protected-regions")) {
+            if(!at.getWorld().getName().equals(region.get("world")))continue;
+            try {
+                double x=at.getX(),y=at.getY(),z=at.getZ();
+                if(x>=num(region,"min-x")&&x<=num(region,"max-x")&&y>=num(region,"min-y")&&y<=num(region,"max-y")&&z>=num(region,"min-z")&&z<=num(region,"max-z"))return false;
+            }catch(RuntimeException ex){return false;}
+        }
+        return true;
+    }
+    private double num(Map<?,?> region,String key){return ((Number)region.get(key)).doubleValue();}
+    private boolean eligible(Player actor,LivingEntity target,double radius){
+        if(target.equals(actor)||!Threads.owned(target)||!Threads.owned(actor)||!allowed(actor.getLocation())||!allowed(target.getLocation())||!actor.getWorld().equals(target.getWorld()))return false;
+        if(target instanceof Player other && (!actor.canSee(other)||other.getGameMode()==GameMode.CREATIVE||other.getGameMode()==GameMode.SPECTATOR))return false;
+        if(target instanceof ArmorStand||target instanceof Villager||target instanceof Tameable pet&&pet.isTamed())return false;
+        return actor.getLocation().distanceSquared(target.getLocation())<=radius*radius&&actor.hasLineOfSight(target);
+    }
+    private final ThreadLocal<Boolean> secondary=new ThreadLocal<>();
+    private boolean damageAllowed(LivingEntity target,Player actor,double amount){
+        if(amount<=0||!Threads.owned(actor)||!Threads.owned(target)||!allowed(target.getLocation())||!allowed(actor.getLocation()))return false;
+        var previous=target.getLastDamageCause();
+        secondary.set(true);
+        try{target.damage(amount,actor);}finally{secondary.remove();}
+        var current=target.getLastDamageCause();
+        return current!=null&&current!=previous&&!current.isCancelled()&&current.getFinalDamage()>0;
+    }
+    private void cue(Player player,Particle particle,Sound sound){
+        if(plugin.getConfig().getBoolean("sounds.enabled",true))player.playSound(player.getLocation(),sound,1,1);
+        if(plugin.getConfig().getBoolean("animations.enabled",true))player.getWorld().spawnParticle(particle,player.getLocation().add(0,1,0),14,.4,.4,.4,0);
+    }
+    private void move(Player player,WeaponType type){
+        Location start=player.getLocation(); Vector direction=start.getDirection().setY(0);
+        if(direction.lengthSquared()<.01)return; direction.normalize();
+        double range=Math.max(0,Math.min(16,config(type.id()+".distance",type==WeaponType.DASH?5:6)));
+        Location last=null;
+        for(double d=.25;d<=range;d+=.25){
+            Location next=start.clone().add(direction.clone().multiply(d));
+            if(!isSafeStand(next))break;
+            last=next;
+        }
+        if(last==null||last.distanceSquared(start)<1)return;
+        UUID id=player.getUniqueId();
+        if(!cooldowns.reserve(id,type.id()))return;
+        if(type==WeaponType.DASH){
+            player.setVelocity(direction.multiply(Math.min(last.distance(start)/3,config("dash.strength",1.4))).setY(.1));
+            cooldowns.finish(id,type.id(),items.cooldown(type),true);
+            cue(player,Particle.CLOUD,Sound.ENTITY_BREEZE_WIND_BURST);
+        }else{
+            cue(player,Particle.PORTAL,Sound.ENTITY_ENDERMAN_TELEPORT);
+            player.teleportAsync(last).whenComplete((ok,error)->{
+                cooldowns.finish(id,type.id(),items.cooldown(type),error==null&&Boolean.TRUE.equals(ok));
+                if(Boolean.TRUE.equals(ok)) Threads.runOn(plugin,player,()->cue(player,Particle.PORTAL,Sound.ENTITY_ENDERMAN_TELEPORT));
+            });
+        }
+    }
     private double config(String path, double fallback) {
         return plugin.getConfig().getDouble(path, fallback);
     }

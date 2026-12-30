@@ -54,7 +54,13 @@ public enum WeaponType {
             "Frost Burst",
             "Hit with an arrow",
             "An arrow that shatters into frost, freezing the ground and everything on it.",
-            "<gradient:#e1f5fe:#4fc3f7><bold>Ice Bow</bold></gradient>");
+            "<gradient:#e1f5fe:#4fc3f7><bold>Ice Bow</bold></gradient>"),
+    DASH("dash", Material.NETHERITE_SWORD, 15, "Dash", "Sneak + Right-Click", "Surge forward.", "<gradient:#64ffda:#00b8ff><bold>Dash Sword</bold></gradient>"),
+    POISON("poison", Material.NETHERITE_SWORD, 25, "Venom", "Sneak + Right-Click", "Prepare your next successful hit.", "<gradient:#b2ff59:#388e3c><bold>Poison Sword</bold></gradient>"),
+    TELEPORT("teleport", Material.NETHERITE_SWORD, 30, "Blink", "Sneak + Right-Click", "Teleport to a safe spot ahead.", "<gradient:#e040fb:#651fff><bold>Teleport Sword</bold></gradient>"),
+    SHIELD("shield", Material.NETHERITE_SWORD, 45, "Barrier", "Sneak + Right-Click", "Temporarily reduce incoming damage.", "<gradient:#b0bec5:#607d8b><bold>Shield Sword</bold></gradient>"),
+    SPEED("speed", Material.NETHERITE_SWORD, 30, "Haste", "Sneak + Right-Click", "Temporarily move faster.", "<gradient:#ffffff:#80cbc4><bold>Speed Sword</bold></gradient>"),
+    EXPLOSIVEBOW("explosivebow", Material.BOW, 45, "Blast Arrow", "Shoot", "An arrow that bursts on impact.", "<gradient:#ff7043:#d50000><bold>Explosive Bow</bold></gradient>");
 
     private final String id;
     private final Material material;

@@ -39,6 +39,12 @@ cooldowns:
   warden: 60
   icebow: 60
   zeus: 0
+  dash: 15
+  poison: 25
+  teleport: 30
+  shield: 45
+  speed: 30
+  explosivebow: 45
 
 # ---- per-weapon item appearance and text --------------------------------
 # material:          override the base item (any Bukkit material name)
@@ -158,6 +164,29 @@ icebow:
   damage: 6.0
   freeze-ticks: 200
 
+dash:
+  distance: 5
+  strength: 1.4
+poison:
+  duration-ticks: 100
+  amplifier: 0
+  prepare-ticks: 100
+teleport:
+  distance: 6
+shield:
+  duration-ticks: 100
+  reduction: 0.35
+  max-absorbed: 12
+speed:
+  duration-ticks: 120
+  amplifier: 1
+explosivebow:
+  radius: 3
+  damage: 6
+  knockback: 1
+protected-regions: []
+cooldown-reset-on-death: false
+
 # ---- shop GUI ------------------------------------------------------------
 # Every weapon in the shop is obtainable by clicking it. Re-arrange with slot,
 # re-price with price, hide with enabled, or hide all with shop.enabled.
@@ -231,6 +260,49 @@ shop:
     icebow:
       slot: 16
       price: 72
+      enabled: true
+      permission: ""
+      display-name: ""
+      lore: []
+
+    dash:
+      slot: 19
+      price: 96
+      enabled: true
+      permission: ""
+      display-name: ""
+      lore: []
+    poison:
+      slot: 20
+      price: 96
+      enabled: true
+      permission: ""
+      display-name: ""
+      lore: []
+    teleport:
+      slot: 21
+      price: 96
+      enabled: true
+      permission: ""
+      display-name: ""
+      lore: []
+    shield:
+      slot: 22
+      price: 96
+      enabled: true
+      permission: ""
+      display-name: ""
+      lore: []
+    speed:
+      slot: 23
+      price: 96
+      enabled: true
+      permission: ""
+      display-name: ""
+      lore: []
+    explosivebow:
+      slot: 24
+      price: 96
       enabled: true
       permission: ""
       display-name: ""
