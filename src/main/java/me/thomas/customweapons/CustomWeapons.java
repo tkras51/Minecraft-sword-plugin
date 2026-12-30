@@ -23,6 +23,7 @@ public final class CustomWeapons extends JavaPlugin {
     private ProgressionGui progressionGui;
     private Protection protection;
     private TemporaryIce temporaryIce;
+    private Runnable unregisterPlaceholders=()->{};
 
     @Override
     public void onLoad() {
@@ -62,6 +63,10 @@ public final class CustomWeapons extends JavaPlugin {
         progressionGui=new ProgressionGui(this);
         getServer().getPluginManager().registerEvents(progressionGui,this);
         Bukkit.getServicesManager().register(SkiesWeaponsApi.class,new SkiesWeaponsApi(this),this,org.bukkit.plugin.ServicePriority.Normal);
+        if(Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")){
+            try{unregisterPlaceholders=WeaponPlaceholders.install(this);}
+            catch(LinkageError|RuntimeException ex){getLogger().warning("PlaceholderAPI registration failed: "+ex);}
+        }
         hud = new WeaponHud(this, items, cooldowns);
         getServer().getPluginManager().registerEvents(hud, this);
         Bukkit.getGlobalRegionScheduler().run(this, task -> Bukkit.getOnlinePlayers().forEach(hud::track));
@@ -103,7 +108,7 @@ public final class CustomWeapons extends JavaPlugin {
         cosmetics.reload();
     }
 
-    @Override public void onDisable() { if (cooldowns != null) cooldowns.close(); if(progression!=null)progression.close(); }
+    @Override public void onDisable() { unregisterPlaceholders.run(); if (cooldowns != null) cooldowns.close(); if(progression!=null)progression.close(); }
     public Cooldowns cooldowns() { return cooldowns; }
     Protection protection(){return protection;}
     TemporaryIce temporaryIce(){return temporaryIce;}
