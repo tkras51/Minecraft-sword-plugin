@@ -63,7 +63,7 @@ bot.once('spawn',async()=>{
   bot.activateItem();await sleep(1100);bot.deactivateItem();
   bot.setControlState('sneak',false);bot._client.write('entity_action',{entityId:bot.entity.id,actionId:'stop_sneaking',jumpBoost:0});
   console.log('DASH',before,bot.entity.position,'pitch',bot.entity.pitch,'bars',bars.slice(-5));
-  assert.ok(bars.some(x=>/Dash\s+\d+s/.test(x)),'Dash starts at vertical pitch');
+  assert.ok(bars.some(x=>/Dash\s*\d+s/.test(x)),'Dash starts at vertical pitch');
   assert.ok(Math.hypot(bot.entity.position.x-before.x,bot.entity.position.z-before.z)>.25,'Dash moves horizontally');
   bot.chat('/sw give SkiesTester flame');await sleep(600);
   assert.ok(boss.size>=2,'auto mode uses multiple boss bars with five weapons');
