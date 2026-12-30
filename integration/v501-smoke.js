@@ -2,6 +2,11 @@ const mineflayer=require('mineflayer');
 const assert=require('node:assert/strict');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const port=+process.argv[2];
+async function until(predicate,description,ms=3500){
+ const end=Date.now()+ms;
+ while(Date.now()<end){if(predicate())return;await sleep(100);}
+ assert.ok(predicate(),description);
+}
 let bars=[]; const boss=new Map();
 const bot=mineflayer.createBot({host:'127.0.0.1',port,username:'SkiesTester',version:'1.21.4',auth:'offline'});
 bot.on('message',(msg,pos)=>{console.log(pos,msg.toString());if(pos==='game_info')bars.push(msg.toString());});
@@ -65,14 +70,14 @@ bot.once('spawn',async()=>{
   console.log('DASH',before,bot.entity.position,'pitch',bot.entity.pitch,'bars',bars.slice(-5));
   assert.ok(bars.some(x=>/Dash\s*\d+s/.test(x)),'Dash starts at vertical pitch');
   assert.ok(Math.hypot(bot.entity.position.x-before.x,bot.entity.position.z-before.z)>.25,'Dash moves horizontally');
-  bot.chat('/sw give SkiesTester flame');await sleep(600);
-  assert.ok(boss.size>=2,'auto mode uses multiple boss bars with five weapons');
+  bot.chat('/sw give SkiesTester flame');
+  await until(()=>boss.size>=2,'auto mode uses multiple boss bars with five weapons');
   assert.ok([...boss.values()].join(' ').includes('Flame'),'fifth unique weapon displayed');
-  bot.chat('/cw hud actionbar');await sleep(600);
-  assert.equal(boss.size,0,'old boss bars removed when switching mode');
+  bot.chat('/cw hud actionbar');
+  await until(()=>boss.size===0&&bars.at(-1)?.includes('Flame'),'old boss bars removed when switching mode');
   assert.ok(bars.at(-1).includes('Flame'),'explicit actionbar still shows fifth weapon');
-  bot.chat('/cw hud bossbar');await sleep(500);
-  assert.ok(boss.size>=2,'manual bossbar fallback');
+  bot.chat('/cw hud bossbar');
+  await until(()=>boss.size>=2,'manual bossbar fallback');
   bot.chat('/cw hud auto');await sleep(400);
   // Check real inventory opening rather than merely accepting commands.
   for(const name of ['collection','mastery','stats','leaderboard','cosmetics','shop']){
@@ -93,8 +98,8 @@ bot.once('spawn',async()=>{
   }
   bot.chat('/sw xp SkiesTester speed 100');
   await sleep(800);
-  bot.chat('/clear SkiesTester');await sleep(1000);
-  assert.equal(boss.size,0,'HUD disappears when no custom items remain');
+  bot.chat('/clear SkiesTester');
+  await until(()=>boss.size===0,'HUD disappears when no custom items remain');
   console.log('SMOKE PASS',port);clearTimeout(timer);bot.quit();process.exit(0);
  }catch(e){console.error('SMOKE FAIL',e);clearTimeout(timer);bot.quit();process.exit(1);}
 });
