@@ -31,6 +31,8 @@ bot.once('spawn',async()=>{
    console.log('held slot',bot.heldItem?.slot,bot.heldItem?.displayName,'sneak',bot.getControlState('sneak'));
    bot.setControlState('sneak',true);
    bot._client.write('player_input',{inputs:{shift:true}});
+   // 1.21.4 still handles the legacy crouch command on some server builds.
+   bot._client.write('entity_action',{entityId:bot.entity.id,actionId:'start_sneaking',jumpBoost:0});
    await sleep(400);
    const floor=bot.blockAt(bot.entity.position.offset(0,-1,0));
    if(floor&&floor.name!=='air'){
@@ -39,7 +41,7 @@ bot.once('spawn',async()=>{
    }
    bot.activateItem();await sleep(1500);bot.deactivateItem();
   }
-  await activate(swords[2]);await activate(swords[3]);bot.setControlState('sneak',false);
+  await activate(swords[2]);await activate(swords[3]);bot.setControlState('sneak',false);bot._client.write('entity_action',{entityId:bot.entity.id,actionId:'stop_sneaking',jumpBoost:0});
   console.log('after abilities',bars.slice(-6));
   assert.ok(bars.some(x=>(x.match(/\d+s/g)||[]).length>=2),'two independent countdowns visible');
   console.log('SMOKE PASS',port);clearTimeout(timer);bot.quit();process.exit(0);
