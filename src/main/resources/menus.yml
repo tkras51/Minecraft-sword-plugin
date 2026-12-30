@@ -1,0 +1,26 @@
+# Shared purple theme. Weapon gradients are defined independently in config.yml.
+frame:
+  border: PURPLE_STAINED_GLASS_PANE
+  background: BLACK_STAINED_GLASS_PANE
+titles:
+  shop: "<gradient:#a855f7:#d8b4fe><bold>%title%</bold></gradient>"
+  confirm: "<gradient:#a855f7:#d8b4fe><bold>%title%</bold></gradient>"
+  collection: "<gradient:#a855f7:#d8b4fe><bold>%title%</bold></gradient>"
+  mastery: "<gradient:#a855f7:#d8b4fe><bold>%title%</bold></gradient>"
+  stats: "<gradient:#a855f7:#d8b4fe><bold>%title%</bold></gradient>"
+  leaderboard: "<gradient:#a855f7:#d8b4fe><bold>%title%</bold></gradient>"
+  cosmetics: "<gradient:#a855f7:#d8b4fe><bold>%title%</bold></gradient>"
+labels:
+  collection: "<light_purple><bold>Collection</bold>"
+  mastery: "<light_purple><bold>Mastery</bold>"
+  stats: "<light_purple><bold>Statistics</bold>"
+  leaderboard: "<light_purple><bold>Leaderboard</bold>"
+  cosmetics: "<light_purple><bold>Cosmetics</bold>"
+  shop: "<light_purple><bold>Shop</bold>"
+  previous: "<light_purple>Previous page"
+  next: "<light_purple>Next page"
+  back: "<light_purple>Back"
+  close: "<red>Close"
+  confirm: "<green><bold>Confirm purchase</bold>"
+sounds:
+  click: true

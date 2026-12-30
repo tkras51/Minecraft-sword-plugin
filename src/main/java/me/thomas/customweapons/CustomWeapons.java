@@ -23,6 +23,7 @@ public final class CustomWeapons extends JavaPlugin {
     private ProgressionGui progressionGui;
     private Protection protection;
     private TemporaryIce temporaryIce;
+    private MenuTheme theme;
     private Runnable unregisterPlaceholders=()->{};
 
     @Override
@@ -46,6 +47,7 @@ public final class CustomWeapons extends JavaPlugin {
 
         saveDefaultConfig();
 
+        theme = new MenuTheme(this);
         items = new WeaponItems(this);
         animations = new Animations(this);
         economy = Economy.hook(this);
@@ -106,10 +108,13 @@ public final class CustomWeapons extends JavaPlugin {
         shop.rebuild();
         hud.reload();
         cosmetics.reload();
+        theme.reload();
     }
 
     @Override public void onDisable() { unregisterPlaceholders.run(); if (cooldowns != null) cooldowns.close(); if(progression!=null)progression.close(); }
     public Cooldowns cooldowns() { return cooldowns; }
+    MenuTheme theme(){return theme;}
+    ShopGui shop(){return shop;}
     Protection protection(){return protection;}
     TemporaryIce temporaryIce(){return temporaryIce;}
     ProgressionGui progressionGui(){return progressionGui;}

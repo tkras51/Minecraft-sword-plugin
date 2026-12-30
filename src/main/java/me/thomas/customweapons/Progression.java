@@ -69,6 +69,9 @@ public final class Progression implements Listener, AutoCloseable {
     }
     public void xp(UUID id,String weapon,long amount){if(amount<0)throw new IllegalArgumentException("negative XP");update(new Key(id,weapon),v->new Stats(v.kills,v.deaths,v.assists,v.damage,v.activations,v.hits,v.abilityKills,v.streak,v.best,Math.min(Long.MAX_VALUE-amount,v.xp)+amount,v.purchases));}
     public int level(UUID id,String weapon){return levelFor(stats(id,weapon).xp);}
+    private List<Integer> thresholds(){var levels=plugin.getConfig().getIntegerList("mastery.thresholds");return levels.isEmpty()?List.of(0,100,250,500,1000,1750,2750,4000,6000,10000):levels;}
+    long nextThreshold(UUID id,String weapon){var levels=thresholds();int level=level(id,weapon);return level>=levels.size()?-1:levels.get(level);}
+    long currentThreshold(UUID id,String weapon){var levels=thresholds();return levels.get(Math.min(levels.size()-1,Math.max(0,level(id,weapon)-1)));}
     private int levelFor(long value){return MasteryRules.level(value,plugin.getConfig().getIntegerList("mastery.thresholds"));}
     public void purchase(UUID id,String weapon){update(new Key(id,weapon),v->new Stats(v.kills,v.deaths,v.assists,v.damage,v.activations,v.hits,v.abilityKills,v.streak,v.best,v.xp,v.purchases+1));}
     public void activation(UUID id,String weapon){update(new Key(id,weapon),v->new Stats(v.kills,v.deaths,v.assists,v.damage,v.activations+1,v.hits,v.abilityKills,v.streak,v.best,v.xp,v.purchases));}

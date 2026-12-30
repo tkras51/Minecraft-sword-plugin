@@ -56,7 +56,8 @@ public final class ShopGui implements Listener {
     private Menu build(Player viewer,int requestedPage) {
         int rows = Math.max(2, Math.min(6, plugin.getConfig().getInt("shop.rows", 6)));
         int size=rows*9, nav=size-9;
-        String title=plugin.getConfig().getString("shop.title","<dark_aqua>Weapon Shop");
+        String title=plugin.getConfig().getString("shop.title","<gradient:#6a11cb:#2575fc><bold>Weapon Shop</bold></gradient>");
+        if(title.equals("<gradient:#6a11cb:#2575fc><bold>Weapon Shop</bold></gradient>")||title.equals("<dark_aqua>Weapon Shop"))title=plugin.theme().title("shop","Weapon Shop");
         List<Map<Integer,WeaponType>> pages=new ArrayList<>();
         Map<Integer,WeaponType> slots=new java.util.LinkedHashMap<>(); pages.add(slots);
         for(WeaponType type:WeaponType.values()){
@@ -73,12 +74,14 @@ public final class ShopGui implements Listener {
         int page=Math.max(0,Math.min(requestedPage,pages.size()-1));
         Menu menu=new Menu(viewer,null,page);menu.pages=pages.size();
         Inventory inventory=menu.inventory=Bukkit.createInventory(menu,size,Text.item(title+(pages.size()>1?" <gray>"+(page+1)+"/"+pages.size():"")));
-        ItemStack filler=filler();if(filler!=null)for(int i=0;i<size;i++)inventory.setItem(i,filler);
+        String fill=plugin.getConfig().getString("shop.filler.material","BLACK_STAINED_GLASS_PANE");
+        if(fill.equalsIgnoreCase("BLACK_STAINED_GLASS_PANE"))plugin.theme().frame(inventory);
+        else {ItemStack filler=filler();if(filler!=null)for(int i=0;i<size;i++)inventory.setItem(i,filler);}
         menu.slots.putAll(pages.get(page));
         menu.slots.forEach((slot,type)->inventory.setItem(slot,display(type,viewer)));
-        if(page>0)inventory.setItem(nav,button(Material.ARROW,"<aqua>Previous page"));
-        if(page+1<pages.size())inventory.setItem(size-1,button(Material.ARROW,"<aqua>Next page"));
-        inventory.setItem(nav+4,button(Material.BARRIER,"<red>Close"));
+        if(page>0)inventory.setItem(nav,button(Material.ARROW,plugin.theme().accent("previous","Previous page")));
+        if(page+1<pages.size())inventory.setItem(size-1,button(Material.ARROW,plugin.theme().accent("next","Next page")));
+        inventory.setItem(nav+4,button(Material.BARRIER,plugin.theme().accent("close","Close")));
         return menu;
     }
 
@@ -182,6 +185,7 @@ public final class ShopGui implements Listener {
             if(slot==nav&&menu.page==0||slot==size-1&&menu.page+1>=menu.pages)return;
             menu.busy=true;
             player.getScheduler().run(plugin,t->{if(player.getOpenInventory().getTopInventory()!=menu.inventory)return;
+                plugin.theme().click(player);
                 if(slot==nav+4)player.closeInventory();else open(player,menu.page+(slot==nav?-1:1));},null);
             return;
         }
@@ -189,13 +193,15 @@ public final class ShopGui implements Listener {
         menu.busy=true;
         player.getScheduler().run(plugin,task->{
             if(player.getOpenInventory().getTopInventory()!=menu.inventory)return;
+            plugin.theme().click(player);
             if(menu.quote==null) {
                 WeaponType type=menu.slots.get(slot);
                 Menu confirm=new Menu(player,new Quote(type,price(type),currencyMode(),currencyItemName()),menu.page);
-                confirm.inventory=Bukkit.createInventory(confirm,27,Text.item("<dark_aqua>Confirm purchase"));
+                confirm.inventory=Bukkit.createInventory(confirm,27,Text.item(plugin.theme().title("confirm","Confirm purchase")));
+                plugin.theme().frame(confirm.inventory);
                 confirm.inventory.setItem(13,display(type,player));
-                confirm.inventory.setItem(11,button(Material.LIME_CONCRETE,"<green>Confirm"));
-                confirm.inventory.setItem(15,button(Material.RED_CONCRETE,"<red>Back"));
+                confirm.inventory.setItem(11,button(Material.LIME_CONCRETE,plugin.theme().accent("confirm","Confirm")));
+                confirm.inventory.setItem(15,button(Material.ARROW,plugin.theme().accent("back","Back")));
                 player.openInventory(confirm.inventory);
             } else if(slot==15) open(player,menu.page);
             else {
