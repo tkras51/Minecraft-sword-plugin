@@ -24,6 +24,7 @@ public final class Progression implements Listener, AutoCloseable {
     private final Map<Key,Stats> cache=new ConcurrentHashMap<>();
     private final Map<UUID,Map<UUID,Hit>> hits=new ConcurrentHashMap<>();
     private final Map<String,Long> lastKill=new ConcurrentHashMap<>();
+    private final Set<String> rewardDirty=ConcurrentHashMap.newKeySet();
     private final Set<String> owned=ConcurrentHashMap.newKeySet();
     private final Set<String> cosmeticDirty=ConcurrentHashMap.newKeySet();
     private final Set<Key> dirty=ConcurrentHashMap.newKeySet();
@@ -39,7 +40,9 @@ public final class Progression implements Listener, AutoCloseable {
             s.execute("CREATE INDEX IF NOT EXISTS stats_weapon_kills ON weapon_stats(weapon,kills DESC)");
             s.execute("CREATE TABLE IF NOT EXISTS cosmetic_ownership(player TEXT NOT NULL, cosmetic TEXT NOT NULL, PRIMARY KEY(player,cosmetic))");
             try(ResultSet r=s.executeQuery("SELECT player, cosmetic FROM cosmetic_ownership")){while(r.next())owned.add(r.getString(1)+"/"+r.getString(2));}
-            s.execute("PRAGMA user_version=1");
+            s.execute("CREATE TABLE IF NOT EXISTS mastery_rewards(pair TEXT PRIMARY KEY, rewarded_at INTEGER NOT NULL)");
+            try(ResultSet r=s.executeQuery("SELECT pair,rewarded_at FROM mastery_rewards")){while(r.next())lastKill.put(r.getString(1),r.getLong(2));}
+            s.execute("PRAGMA user_version=2");
             try(ResultSet r=s.executeQuery("SELECT * FROM weapon_stats")){
                 while(r.next()) cache.put(new Key(UUID.fromString(r.getString(1)),r.getString(2)),new Stats(r.getLong(3),r.getLong(4),r.getLong(5),r.getDouble(6),r.getLong(7),r.getLong(8),r.getLong(9),r.getLong(10),r.getLong(11),r.getLong(12),r.getLong(13)));
             }
@@ -59,13 +62,15 @@ public final class Progression implements Listener, AutoCloseable {
     public void damage(EntityDamageByEntityEvent e){
         if(!(e.getEntity() instanceof Player victim)||e.getFinalDamage()<=0)return;
         Player attacker;WeaponType type;boolean ability=false;
-        if(e.getDamager() instanceof Player p&&Threads.owned(p)){attacker=p;type=plugin.items().typeOf(p.getInventory().getItemInMainHand()).orElse(null);}
+        CombatContext.Source source = CombatContext.source(e);
+        if(e.getDamager() instanceof Player p&&Threads.owned(p)){attacker=p; type=source != null && source.player().equals(p.getUniqueId()) ? source.weapon() : plugin.items().typeOf(p.getInventory().getItemInMainHand()).orElse(null); ability=source!=null;}
         else if(e.getDamager() instanceof Projectile projectile&&projectile.getShooter() instanceof Player p){
             attacker=p;
             String id=projectile.getPersistentDataContainer().get(new NamespacedKey(plugin,"fired_weapon"),PersistentDataType.STRING);
             type=WeaponType.byId(id);ability=projectile.getPersistentDataContainer().has(new NamespacedKey(plugin,"ability_arrow"),PersistentDataType.STRING)||projectile.getPersistentDataContainer().has(new NamespacedKey(plugin,"no_block_damage"),PersistentDataType.BYTE);
         }else return;
-        if(type==null||attacker.equals(victim)||!Threads.owned(attacker)||victim.getGameMode()!=org.bukkit.GameMode.SURVIVAL||attacker.getGameMode()!=org.bukkit.GameMode.SURVIVAL)return;
+        if(type==null){Map<UUID,Hit> previous=hits.get(victim.getUniqueId()); if(previous!=null)previous.remove(attacker.getUniqueId()); return;}
+        if(attacker.equals(victim)||!Threads.owned(attacker)||victim.getGameMode()!=org.bukkit.GameMode.SURVIVAL||attacker.getGameMode()!=org.bukkit.GameMode.SURVIVAL)return;
         long now=System.currentTimeMillis(); Key key=new Key(attacker.getUniqueId(),type.id());
         boolean wasAbility=ability;
         update(key,v->new Stats(v.kills,v.deaths,v.assists,v.damage+e.getFinalDamage(),v.activations,v.hits+(wasAbility?1:0),v.abilityKills,v.streak,v.best,v.xp,v.purchases));
@@ -79,11 +84,20 @@ public final class Progression implements Listener, AutoCloseable {
         if(credited==null||killer==null)return; Hit h=credited.get(killer.getUniqueId());
         long window=plugin.getConfig().getLong("mastery.assist-window-seconds",20)*1000;
         if(h==null||now-h.time>window)return;
-        String pair=killer.getUniqueId()+"/"+id; Long last=lastKill.put(pair,now);
-        boolean reward=last==null||now-last>=plugin.getConfig().getLong("mastery.repeat-kill-seconds",180)*1000;
+        boolean reward=claimReward(killer.getUniqueId(),id,now);
         update(h.attacker,v->new Stats(v.kills+1,v.deaths,v.assists,v.damage,v.activations,v.hits,v.abilityKills+(h.ability?1:0),v.streak+1,Math.max(v.best,v.streak+1),v.xp+(reward?Math.max(0,plugin.getConfig().getInt("mastery.kill-xp",50)):0),v.purchases));
         for(Hit assist:credited.values())if(!assist.attacker.player.equals(killer.getUniqueId())&&now-assist.time<=window){
-            update(assist.attacker,v->new Stats(v.kills,v.deaths,v.assists+1,v.damage,v.activations,v.hits,v.abilityKills,v.streak,v.best,v.xp+(reward?Math.max(0,plugin.getConfig().getInt("mastery.assist-xp",15)):0),v.purchases));
+            boolean assistReward=claimReward(assist.attacker.player,id,now);
+            update(assist.attacker,v->new Stats(v.kills,v.deaths,v.assists+1,v.damage,v.activations,v.hits,v.abilityKills,v.streak,v.best,v.xp+(assistReward?Math.max(0,plugin.getConfig().getInt("mastery.assist-xp",15)):0),v.purchases));
+        }
+    }
+    private boolean claimReward(UUID attacker, UUID victim, long now) {
+        long interval=Math.max(0, plugin.getConfig().getLong("mastery.repeat-kill-seconds",180))*1000;
+        synchronized(lock) {
+            String pair=attacker+"/"+victim;
+            Long previous=lastKill.get(pair);
+            if(previous!=null && now-previous<interval)return false;
+            lastKill.put(pair,now); rewardDirty.add(pair); return true;
         }
     }
     @EventHandler public void quit(PlayerQuitEvent e){hits.remove(e.getPlayer().getUniqueId());}
@@ -93,7 +107,9 @@ public final class Progression implements Listener, AutoCloseable {
         synchronized(lock){for(Key k:dirty)batch.put(k,cache.get(k));dirty.clear();}
         Map<String,Boolean> cosmetics=new HashMap<>();
         synchronized(lock){for(String k:cosmeticDirty)cosmetics.put(k,owned.contains(k));cosmeticDirty.clear();}
-        if(batch.isEmpty() && cosmetics.isEmpty())return;
+        Map<String,Long> rewards=new HashMap<>();
+        synchronized(lock){for(String k:rewardDirty)rewards.put(k,lastKill.get(k));rewardDirty.clear();}
+        if(batch.isEmpty() && cosmetics.isEmpty() && rewards.isEmpty())return;
         try(Connection c=connect();PreparedStatement p=c.prepareStatement("INSERT OR REPLACE INTO weapon_stats VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")){
             c.setAutoCommit(false);
             for(var e:batch.entrySet()){
@@ -102,9 +118,13 @@ public final class Progression implements Listener, AutoCloseable {
             try(PreparedStatement grant=c.prepareStatement("INSERT OR IGNORE INTO cosmetic_ownership VALUES(?,?)");PreparedStatement revoke=c.prepareStatement("DELETE FROM cosmetic_ownership WHERE player=? AND cosmetic=?")){
                 for(var entry:cosmetics.entrySet()){String[] fields=entry.getKey().split("/",2);PreparedStatement q=entry.getValue()?grant:revoke;q.setString(1,fields[0]);q.setString(2,fields[1]);q.addBatch();}
                 grant.executeBatch();revoke.executeBatch();
+            }
+            try(PreparedStatement reward=c.prepareStatement("INSERT OR REPLACE INTO mastery_rewards VALUES (?,?)")){
+                for(var entry:rewards.entrySet()){reward.setString(1,entry.getKey());reward.setLong(2,entry.getValue());reward.addBatch();}
+                reward.executeBatch();
             }c.commit();
-        }catch(SQLException ex){dirty.addAll(batch.keySet());cosmeticDirty.addAll(cosmetics.keySet());plugin.getLogger().log(Level.SEVERE,"Progression save failed",ex);}
-        long now=System.currentTimeMillis();lastKill.entrySet().removeIf(e->now-e.getValue()>3600000);
+        }catch(SQLException ex){dirty.addAll(batch.keySet());cosmeticDirty.addAll(cosmetics.keySet());rewardDirty.addAll(rewards.keySet());plugin.getLogger().log(Level.SEVERE,"Progression save failed",ex);}
+        
     }
     @Override public void close(){writer.submit(this::flush);writer.shutdown();try{if(!writer.awaitTermination(15,TimeUnit.SECONDS))plugin.getLogger().severe("Progression flush timed out");}catch(InterruptedException ex){Thread.currentThread().interrupt();}}
 }

@@ -113,7 +113,7 @@ public final class WeaponListener implements Listener {
 
             animations.chainPull(hand, target.getLocation());
 
-            if (!damageAllowed(target, player, damage)) return;
+            if (!damageAllowed(target, player, damage, WeaponType.CHAIN)) return;
             target.teleportAsync(landing).thenAccept(success -> { if (!success) return;
                     target.getScheduler().run(plugin, task -> {
                         target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, slowness, 1));
@@ -155,7 +155,7 @@ public final class WeaponListener implements Listener {
 
             Threads.runOn(plugin, target, () -> {
 
-                if (!damageAllowed(target, player, damage)) return;
+                if (!damageAllowed(target, player, damage, WeaponType.AXE)) return;
                 Vector push = target.getLocation().toVector().subtract(origin.toVector());
 
                 // normalize() on a zero-length vector produces NaN, which setVelocity rejects.
@@ -182,13 +182,14 @@ public final class WeaponListener implements Listener {
         if(type==WeaponType.ZEUS && random.nextInt(100)<plugin.getConfig().getInt("zeus.lightning-chance-percent",20)
                 && !cooldowns.blocked(player,type,items.cooldown(type))) {
             event.setDamage(event.getDamage()+config("zeus.bonus-damage",6));
+            CombatContext.mark(event, new CombatContext.Source(player.getUniqueId(), type));
             animations.zeusStrike(victim.getLocation());
         }
     }
 
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void poisonHit(EntityDamageByEntityEvent event) {
-        if (!(event.getDamager() instanceof Player player) || !(event.getEntity() instanceof LivingEntity target)
+        if (secondary.get()!=null || !(event.getDamager() instanceof Player player) || !(event.getEntity() instanceof LivingEntity target)
             || event.getFinalDamage()<=0 || event.getCause()!=EntityDamageEvent.DamageCause.ENTITY_ATTACK
             ||activeWeapon(player)!=WeaponType.POISON || !eligible(player,target,10))return;
         Long expiry=poison.remove(player.getUniqueId());
@@ -297,7 +298,7 @@ public final class WeaponListener implements Listener {
             double along=delta.dot(forward);
             if(along<0||along>radius||delta.clone().subtract(forward.clone().multiply(along)).lengthSquared()>Math.pow(config("warden.beam-width",1.5),2))continue;
             Threads.runOn(plugin, target, () -> {
-                if (!damageAllowed(target,player,damage)) return;
+                if (!damageAllowed(target,player,damage, WeaponType.WARDEN)) return;
                 target.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, duration, 1));
                 target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, duration, 1));
             });
@@ -338,7 +339,7 @@ public final class WeaponListener implements Listener {
             if (!(entity instanceof LivingEntity target) || !eligible(player,target,128) || target.getLocation().distanceSquared(impact)>radius*radius) continue;
 
             Threads.runOn(plugin, target, () -> {
-                if (!damageAllowed(target,player,damage)) return;
+                if (!damageAllowed(target,player,damage, explosive ? WeaponType.EXPLOSIVEBOW : WeaponType.ICEBOW)) return;
                 if(!explosive) target.setFreezeTicks(freeze);
                 else { Vector push=target.getLocation().toVector().subtract(impact.toVector()); if(push.lengthSquared()>.01) target.setVelocity(push.normalize().multiply(config("explosivebow.knockback",1)).setY(.35)); }
             });
@@ -462,12 +463,12 @@ public final class WeaponListener implements Listener {
     public void noFlameIgnition(EntityCombustByEntityEvent event) {
         if(event.getCombuster().getPersistentDataContainer().has(noBlockDamageKey,PersistentDataType.BYTE))event.setCancelled(true);
     }
-    private boolean damageAllowed(LivingEntity target,Player actor,double amount){
+    private boolean damageAllowed(LivingEntity target,Player actor,double amount, WeaponType weapon){
         if(amount<=0||!Threads.owned(actor)||!Threads.owned(target)||!allowed(target.getLocation())||!allowed(actor.getLocation()))return false;
         if(secondary.get()!=null)return false;
         DamageAttempt attempt=new DamageAttempt(target);
         secondary.set(attempt);
-        try{target.damage(amount,actor);}finally{secondary.remove();}
+        try{CombatContext.run(new CombatContext.Source(actor.getUniqueId(), weapon), () -> target.damage(amount,actor));}finally{secondary.remove();}
         return attempt.event!=null&&!attempt.event.isCancelled()&&attempt.event.getFinalDamage()>0;
     }
     private void cue(Player player,Particle particle,Sound sound){
