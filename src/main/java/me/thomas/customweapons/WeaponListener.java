@@ -51,6 +51,8 @@ public final class WeaponListener implements Listener {
     private final Map<UUID, Long> dashing=new ConcurrentHashMap<>();
     private final Map<UUID, Long> poison = new ConcurrentHashMap<>();
     private final Random random = new Random();
+    private final Map<UUID,Integer> wardenShotTick=new ConcurrentHashMap<>();
+    private final Map<EntityDamageByEntityEvent,UUID> zeusReservations=Collections.synchronizedMap(new WeakHashMap<>());
 
     WeaponListener(CustomWeapons plugin, WeaponItems items, Animations animations, Cooldowns cooldowns) {
         this.plugin = plugin;
@@ -165,7 +167,7 @@ public final class WeaponListener implements Listener {
 
     // ------------------------------------------------------------------ events
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent event) {
 
         if (secondary.get()!=null) return;
@@ -175,11 +177,19 @@ public final class WeaponListener implements Listener {
         if(type!=WeaponType.ZEUS || !(event.getEntity() instanceof LivingEntity victim) || !eligible(player,victim,10,type))return;
         if (event.getCause()!=EntityDamageEvent.DamageCause.ENTITY_ATTACK || event.getFinalDamage()<=0) return;
         if(type==WeaponType.ZEUS && plugin.getConfig().getBoolean("weapons.zeus.enabled",true) && random.nextInt(100)<plugin.getConfig().getInt("zeus.lightning-chance-percent",20)
-                && !cooldowns.blocked(player,type,items.cooldown(type))) {
+                && (player.hasPermission("skiesweapons.cooldown.bypass")||cooldowns.reserve(player.getUniqueId(),type.id()))) {
+            if(!player.hasPermission("skiesweapons.cooldown.bypass"))zeusReservations.put(event,player.getUniqueId());
             event.setDamage(event.getDamage()+config("zeus.bonus-damage",6));
             CombatContext.mark(event, new CombatContext.Source(player.getUniqueId(), type));
-            animations.zeusStrike(victim.getLocation());
         }
+    }
+    @EventHandler(priority=EventPriority.MONITOR)
+    public void finishZeus(EntityDamageByEntityEvent event){
+        UUID id=zeusReservations.remove(event);
+        if(id==null)return;
+        boolean success=!event.isCancelled()&&event.getFinalDamage()>0;
+        cooldowns.finish(id,WeaponType.ZEUS.id(),items.cooldown(WeaponType.ZEUS),success);
+        if(success)animations.zeusStrike(event.getEntity().getLocation());
     }
 
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
@@ -205,7 +215,7 @@ public final class WeaponListener implements Listener {
             return new Shield(v.end,v.remaining-absorb);
         });
     }
-    @EventHandler public void cleanup(PlayerQuitEvent e){shields.remove(e.getPlayer().getUniqueId());poison.remove(e.getPlayer().getUniqueId());dashing.remove(e.getPlayer().getUniqueId());}
+    @EventHandler public void cleanup(PlayerQuitEvent e){wardenShotTick.remove(e.getPlayer().getUniqueId());shields.remove(e.getPlayer().getUniqueId());poison.remove(e.getPlayer().getUniqueId());dashing.remove(e.getPlayer().getUniqueId());}
     @EventHandler public void death(PlayerDeathEvent e){shields.remove(e.getEntity().getUniqueId());poison.remove(e.getEntity().getUniqueId());dashing.remove(e.getEntity().getUniqueId()); if(plugin.getConfig().getBoolean("cooldown-reset-on-death",false))cooldowns.reset(e.getEntity().getUniqueId(),null);}
 
     @EventHandler
@@ -225,6 +235,8 @@ public final class WeaponListener implements Listener {
                     + " weapon=" + items.typeOf(event.getItem()) + " permitted=" + player.hasPermission("customweapons.use")
                     + " bypass=" + player.hasPermission("skiesweapons.cooldown.bypass"));
         if (!player.isSneaking() || !player.hasPermission("customweapons.use")) return;
+        if(action==Action.RIGHT_CLICK_BLOCK && event.useItemInHand()==org.bukkit.event.Event.Result.DENY
+                && event.useInteractedBlock()==org.bukkit.event.Event.Result.DENY)return;
 
         WeaponType weapon = items.typeOf(event.getItem()).orElse(null);
         if (weapon == null || !abilityAllowed(player,player.getLocation(),weapon)) return;
@@ -273,8 +285,11 @@ public final class WeaponListener implements Listener {
             return;
         }
         if(type!=WeaponType.WARDEN)return;
+        UUID shooter=player.getUniqueId();
+        int tick=player.getTicksLived();Integer previous=wardenShotTick.put(shooter,tick);
+        if(previous!=null&&previous==tick)return;
 
-        if (!cooldowns.start(player.getUniqueId(),WeaponType.WARDEN.id(),items.cooldown(WeaponType.WARDEN))) {
+        if (!player.hasPermission("skiesweapons.cooldown.bypass")&&!cooldowns.start(shooter,WeaponType.WARDEN.id(),items.cooldown(WeaponType.WARDEN))) {
             return;
         }
 
@@ -500,16 +515,17 @@ public final class WeaponListener implements Listener {
         }
         if(last==null||last.distanceSquared(start)<1)return;
         UUID id=player.getUniqueId();
-        if(!cooldowns.reserve(id,type.id()))return;
+        boolean bypass=player.hasPermission("skiesweapons.cooldown.bypass");
+        if(!bypass&&!cooldowns.reserve(id,type.id()))return;
         if(type==WeaponType.DASH){
             dashing.put(id,System.currentTimeMillis()+1500);
             player.setVelocity(direction.multiply(Math.min(last.distance(start)/3,config("dash.strength",1.4))).setY(.1));
-            cooldowns.finish(id,type.id(),items.cooldown(type),true);
+            if(bypass)plugin.progression().activation(id,type.id());else cooldowns.finish(id,type.id(),items.cooldown(type),true);
             cue(player,Particle.CLOUD,Sound.ENTITY_BREEZE_WIND_BURST);
         }else{
             cue(player,Particle.PORTAL,Sound.ENTITY_ENDERMAN_TELEPORT);
             player.teleportAsync(last).whenComplete((ok,error)->{
-                cooldowns.finish(id,type.id(),items.cooldown(type),error==null&&Boolean.TRUE.equals(ok));
+                if(bypass){if(error==null&&Boolean.TRUE.equals(ok))plugin.progression().activation(id,type.id());}else cooldowns.finish(id,type.id(),items.cooldown(type),error==null&&Boolean.TRUE.equals(ok));
                 if(Boolean.TRUE.equals(ok)) Threads.runOn(plugin,player,()->cue(player,Particle.PORTAL,Sound.ENTITY_ENDERMAN_TELEPORT));
             });
         }

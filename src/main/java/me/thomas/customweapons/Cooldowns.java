@@ -83,9 +83,9 @@ public final class Cooldowns implements AutoCloseable {
         finish(player, weapon, seconds, true); return true;
     }
     public boolean blocked(Player player, WeaponType type, int seconds) {
-        if (player.hasPermission("skiesweapons.cooldown.bypass")) return false;
+        if (player.hasPermission("skiesweapons.cooldown.bypass")) {observer.accept(player.getUniqueId(),type.id());return false;}
         if (start(player.getUniqueId(), type.id(), seconds)) return false;
-        player.sendMessage(Text.parse("<red>Ability on cooldown: " + ((remaining(player.getUniqueId(),type.id())+999)/1000) + "s"));
+        // Persistent HUD already reports the cooldown; avoid chat spam from held right-click.
         return true;
     }
     public void reset(UUID player, String weapon) {
