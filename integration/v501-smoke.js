@@ -88,13 +88,13 @@ bot.once('spawn',async()=>{
    bot.chat('/sw '+name);
    await until(()=>bot.currentWindow,'inventory opened for '+name);
    console.log('MENU',name,bot.currentWindow.id,bot.currentWindow.slots.length);
-   assert.equal(bot.currentWindow.slots[0]?.name,'purple_stained_glass_pane','purple frame '+name);
+   await until(()=>bot.currentWindow?.slots[0]?.name==='purple_stained_glass_pane','purple frame '+name);
    if(name==='shop'){
     await bot.clickWindow(10,0,0);await until(()=>bot.currentWindow?.slots[11]?.name==='lime_concrete','purchase confirmation opens');
-    assert.equal(bot.currentWindow.slots[0]?.name,'purple_stained_glass_pane','purple confirmation frame');
+    await until(()=>bot.currentWindow?.slots[0]?.name==='purple_stained_glass_pane','purple confirmation frame');
     assert.equal(bot.currentWindow.slots[11]?.name,'lime_concrete','purchase confirmation');
     await bot.clickWindow(15,0,0);await until(()=>bot.currentWindow?.slots.length===90,'back to shop');
-    assert.equal(bot.currentWindow.slots[0]?.name,'purple_stained_glass_pane','back to shop');
+    await until(()=>bot.currentWindow?.slots[0]?.name==='purple_stained_glass_pane','back to shop');
    }
    bot.closeWindow(bot.currentWindow);
    await until(()=>!bot.currentWindow,"inventory closes");await sleep(250);
@@ -104,7 +104,7 @@ bot.once('spawn',async()=>{
   const initial=swordCount();
   bot.chat('/give SkiesTester diamond 64');
   await until(()=>bot.inventory.items().some(i=>i.name==='diamond'&&i.count===64),'test currency delivered');
-  bot.chat('/sw shop');await until(()=>bot.currentWindow,'shop opens for purchase');
+  bot.chat('/sw shop');await until(()=>bot.currentWindow?.slots[10]?.name==='netherite_sword','shop opens for purchase');
   await bot.clickWindow(10,0,0);await until(()=>bot.currentWindow?.slots[11]?.name==='lime_concrete','confirm window for purchase');
   await bot.clickWindow(11,0,0);await until(()=>bot.currentWindow?.slots.length===90,'shop returns after purchase');
   bot.closeWindow(bot.currentWindow);await until(()=>!bot.currentWindow,'shop closes');
